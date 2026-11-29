@@ -103,10 +103,8 @@ st.markdown(f"""
     background: {BG_MESH} !important;
     background-attachment: fixed !important;
     color: {TEXT_PRIMARY} !important;
-    position: relative;
 }}
-.stApp::before, .stApp::after {{
-    content: "";
+.ambient-orb {{
     position: fixed;
     border-radius: 50%;
     filter: blur(80px);
@@ -114,12 +112,12 @@ st.markdown(f"""
     z-index: 0;
     animation: floatOrb 18s ease-in-out infinite alternate;
 }}
-.stApp::before {{
+.ambient-orb-1 {{
     width: 420px; height: 420px;
     top: -120px; right: -80px;
     background: {"rgba(255, 153, 51, 0.16)" if not dm else "rgba(255, 153, 51, 0.12)"};
 }}
-.stApp::after {{
+.ambient-orb-2 {{
     width: 360px; height: 360px;
     bottom: -100px; left: 12%;
     background: {"rgba(16, 185, 129, 0.12)" if not dm else "rgba(59, 130, 246, 0.12)"};
@@ -379,6 +377,8 @@ details summary {{ cursor: pointer; user-select: none; }}
 details summary:hover {{ opacity: 0.85; }}
 details[open] summary {{ margin-bottom: 0.3rem; }}
 </style>
+<div class="ambient-orb ambient-orb-1"></div>
+<div class="ambient-orb ambient-orb-2"></div>
 """, unsafe_allow_html=True)
 
 
