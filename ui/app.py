@@ -100,7 +100,11 @@ st.markdown(f"""
 
 .stApp {{
     font-family: 'Inter', 'Noto Sans Devanagari', sans-serif !important;
-    background: {BG_MESH} !important;
+    background-color: {BG_MAIN} !important;
+    background-image:
+        radial-gradient({"rgba(255, 138, 0, 0.09)" if not dm else "rgba(255, 153, 51, 0.08)"} 1px, transparent 1px),
+        {BG_MESH} !important;
+    background-size: 26px 26px, 100% 100% !important;
     background-attachment: fixed !important;
     color: {TEXT_PRIMARY} !important;
 }}
@@ -142,14 +146,93 @@ header[data-testid="stHeader"] {{background: transparent;}}
 
 /* Sidebar */
 [data-testid="stSidebar"] {{
-    background: linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%) !important;
-    border-right: 1px solid rgba(255,153,51,0.2);
+    background: radial-gradient(circle at 20% 0%, rgba(255,153,51,0.14) 0%, transparent 45%),
+                linear-gradient(180deg, #0f172a 0%, #16213e 55%, #0b132b 100%) !important;
+    border-right: 1px solid rgba(255,153,51,0.28) !important;
+    box-shadow: 4px 0 24px rgba(0,0,0,0.22);
 }}
-[data-testid="stSidebar"] * {{ color: #E8E0D8 !important; }}
-[data-testid="stSidebar"] .stMarkdown h3 {{ color: #FF9933 !important; font-size: 1rem; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }}
-[data-testid="stSidebar"] hr {{ border-color: rgba(255,153,51,0.2) !important; }}
-[data-testid="stSidebar"] .stRadio label {{ font-size: 0.95rem !important; }}
-[data-testid="stSidebar"] .stRadio [data-testid="stMarkdownContainer"] p {{ font-size: 0.95rem; }}
+[data-testid="stSidebar"] * {{ color: #E2E8F0 !important; }}
+[data-testid="stSidebar"] .stMarkdown h3 {{
+    color: #FFB366 !important; font-size: 0.78rem !important; font-weight: 700 !important;
+    letter-spacing: 1.2px !important; text-transform: uppercase !important; margin: 0.3rem 0 0.5rem !important;
+}}
+[data-testid="stSidebar"] hr {{ border-color: rgba(255,153,51,0.18) !important; margin: 0.75rem 0 !important; }}
+
+/* Sidebar Brand Header */
+.sb-brand {{
+    background: linear-gradient(145deg, rgba(255,153,51,0.16), rgba(255,255,255,0.03));
+    border: 1px solid rgba(255,153,51,0.3);
+    border-radius: 16px;
+    padding: 1rem 0.75rem;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+}}
+.sb-logo {{
+    display: inline-block; font-size: 2.3rem;
+    animation: gentleFloat 4s ease-in-out infinite;
+    filter: drop-shadow(0 4px 10px rgba(255,153,51,0.4));
+}}
+@keyframes gentleFloat {{ 0%, 100% {{ transform: translateY(0); }} 50% {{ transform: translateY(-4px); }} }}
+.sb-title {{
+    font-size: 1.25rem; font-weight: 800; margin-top: 0.2rem;
+    background: linear-gradient(90deg, #FFB366, #FF8800, #FDE68A);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent !important;
+}}
+.sb-subtitle {{ font-size: 0.72rem; color: #CBD5E1 !important; opacity: 0.85; margin-top: 0.15rem; }}
+.sb-live-pill {{
+    display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.55rem;
+    padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.68rem; font-weight: 600;
+    background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.4);
+    color: #6EE7B7 !important; -webkit-text-fill-color: #6EE7B7 !important;
+}}
+.sb-dot {{
+    width: 7px; height: 7px; border-radius: 50%; background: #10B981;
+    box-shadow: 0 0 8px #10B981; animation: pulse 1.8s infinite;
+}}
+
+/* Sidebar Pill Navigation (replaces plain radio circles) */
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] {{
+    gap: 0.28rem !important;
+}}
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] label {{
+    width: 100% !important;
+    padding: 0.52rem 0.8rem !important;
+    margin: 0 !important;
+    border-radius: 12px !important;
+    border: 1px solid rgba(255, 255, 255, 0.04) !important;
+    background: rgba(255, 255, 255, 0.025) !important;
+    cursor: pointer !important;
+    transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}}
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] label > div:first-child {{
+    width: 0 !important;
+    min-width: 0 !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}}
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] label:hover {{
+    background: rgba(255, 153, 51, 0.14) !important;
+    border-color: rgba(255, 153, 51, 0.32) !important;
+    transform: translateX(4px);
+}}
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] label:has(input:checked) {{
+    background: linear-gradient(90deg, rgba(255, 153, 51, 0.30) 0%, rgba(245, 158, 11, 0.10) 100%) !important;
+    border: 1px solid rgba(255, 153, 51, 0.6) !important;
+    border-left: 4px solid #FF9933 !important;
+    box-shadow: 0 4px 14px rgba(255, 153, 51, 0.18) !important;
+}}
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] label:has(input:checked) p {{
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+}}
+[data-testid="stSidebar"] .stRadio [data-testid="stMarkdownContainer"] p {{
+    font-size: 0.9rem !important;
+    margin: 0 !important;
+}}
 
 /* Hero */
 .hero-section {{
@@ -157,20 +240,30 @@ header[data-testid="stHeader"] {{background: transparent;}}
     background-size: 200% 200%;
     animation: gradientShift 10s ease infinite;
     padding: 2.6rem 2rem 2.1rem; border-radius: 22px; margin-bottom: 2rem;
-    color: white; text-align: center; position: relative; overflow: hidden;
+    color: #FFFFFF !important; text-align: center; position: relative; overflow: hidden;
     box-shadow: 0 14px 40px rgba(255,107,0,0.28);
     border-top: 4px solid rgba(255,255,255,0.45);
 }}
 @keyframes gradientShift {{ 0% {{ background-position: 0% 50%; }} 50% {{ background-position: 100% 50%; }} 100% {{ background-position: 0% 50%; }} }}
 .hero-section::before {{
     content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
-    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(255,255,255,0.12) 0%, transparent 70%);
     animation: heroGlow 8s ease-in-out infinite alternate;
 }}
 @keyframes heroGlow {{ 0% {{ transform: translate(0,0) scale(1); }} 100% {{ transform: translate(30px,-20px) scale(1.1); }} }}
-.hero-section h1 {{ font-size: 2.8rem; font-weight: 800; margin: 0; text-shadow: 0 2px 8px rgba(0,0,0,0.15); position: relative; z-index: 1; }}
-.hero-sub {{ font-size: 1.1rem; opacity: 0.95; margin: 0.5rem 0 0.2rem; position: relative; z-index: 1; }}
-.hero-hindi {{ font-size: 0.95rem; opacity: 0.85; font-style: italic; position: relative; z-index: 1; }}
+.hero-section h1 {{
+    font-size: 2.8rem; font-weight: 800; margin: 0; position: relative; z-index: 1;
+    color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important;
+    text-shadow: 0 3px 14px rgba(124, 45, 18, 0.35);
+}}
+.hero-sub {{
+    font-size: 1.1rem; opacity: 0.97; margin: 0.5rem 0 0.2rem; position: relative; z-index: 1;
+    color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; font-weight: 500;
+}}
+.hero-hindi {{
+    font-size: 0.95rem; opacity: 0.9; font-style: italic; position: relative; z-index: 1;
+    color: #FFF7ED !important; -webkit-text-fill-color: #FFF7ED !important;
+}}
 
 /* Stats bar */
 .stats-container {{ display: flex; justify-content: center; gap: 2rem; margin: 1.5rem 0 0; position: relative; z-index: 1; flex-wrap: wrap; }}
@@ -223,18 +316,20 @@ header[data-testid="stHeader"] {{background: transparent;}}
 .s5 {{ background: #FFFBEB; color: #92400E !important; }} .s5 * {{ color: #92400E !important; }}
 .p-arrow {{ font-size: 1.2rem; color: #D1D5DB; }}
 
-/* Buttons */
+/* Buttons — theme-aware */
 .stButton > button {{
-    background: linear-gradient(135deg, #FFFAF5, #FFF3E0) !important; color: #C2410C !important;
-    border: 1.5px solid #FFCC80 !important; border-radius: 14px !important;
+    background: {"linear-gradient(135deg, #FFFAF5, #FFF3E0)" if not dm else "linear-gradient(135deg, rgba(38, 44, 68, 0.92), rgba(28, 33, 52, 0.92))"} !important;
+    color: {"#C2410C" if not dm else "#FFB366"} !important;
+    border: 1.5px solid {"#FFCC80" if not dm else "rgba(255, 153, 51, 0.35)"} !important; border-radius: 14px !important;
     padding: 0.8rem 1rem !important; font-size: 0.85rem !important; font-weight: 500 !important;
     transition: all 0.25s ease !important; text-align: left !important; line-height: 1.4 !important; min-height: 55px !important;
 }}
 .stButton > button:hover {{
     background: linear-gradient(135deg, #FF9933, #F5A623) !important; color: white !important;
     border-color: #FF9933 !important; transform: translateY(-2px) !important;
-    box-shadow: 0 6px 20px rgba(255,153,51,0.25) !important;
+    box-shadow: 0 6px 20px rgba(255,153,51,0.28) !important;
 }}
+.stButton > button:hover * {{ color: white !important; }}
 
 /* Chat animation */
 [data-testid="stChatMessage"] {{ border-radius: 16px !important; margin-bottom: 0.5rem !important; animation: fadeInUp 0.4s ease; }}
@@ -439,6 +534,59 @@ details[open] summary {{ margin-bottom: 0.3rem; }}
     padding: 0.85rem 1rem !important;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04) !important;
 }}
+
+/* Glassmorphic Metric Cards (Impact Dashboard & Database Stats) */
+[data-testid="stMetric"] {{
+    background: {CARD_BG} !important;
+    backdrop-filter: blur(12px);
+    border: 1px solid {BORDER_COLOR} !important;
+    border-radius: 16px !important;
+    padding: 1rem 1.15rem !important;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04) !important;
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease !important;
+}}
+[data-testid="stMetric"]:hover {{
+    transform: translateY(-3px);
+    border-color: #FF9933 !important;
+    box-shadow: 0 10px 28px rgba(255, 153, 51, 0.16) !important;
+}}
+[data-testid="stMetricLabel"] p {{
+    color: {TEXT_MUTED} !important;
+    font-weight: 600 !important;
+    font-size: 0.82rem !important;
+}}
+[data-testid="stMetricValue"] {{
+    color: {TEXT_PRIMARY} !important;
+    font-weight: 800 !important;
+}}
+
+/* Enforce crisp bright text & sleek controls inside dark Sidebar (fixes camouflaged Dark Mode label) */
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p,
+[data-testid="stSidebar"] [data-testid="stCheckbox"] p,
+[data-testid="stSidebar"] [data-testid="stCheckbox"] span,
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] label p,
+[data-testid="stSidebar"] label span {{
+    color: #F8FAFC !important;
+    -webkit-text-fill-color: #F8FAFC !important;
+    font-weight: 600 !important;
+}}
+[data-testid="stSidebar"] [data-testid="stCheckbox"] {{
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 153, 51, 0.22) !important;
+    border-radius: 12px !important;
+    padding: 0.5rem 0.75rem !important;
+}}
+[data-testid="stSidebar"] .stButton > button {{
+    background: rgba(255, 153, 51, 0.14) !important;
+    color: #FFB366 !important;
+    border: 1px solid rgba(255, 153, 51, 0.35) !important;
+    min-height: 40px !important;
+    padding: 0.45rem 0.8rem !important;
+}}
+[data-testid="stSidebar"] .stButton > button * {{
+    color: #FFB366 !important;
+}}
 </style>
 <div class="ambient-orb ambient-orb-1"></div>
 <div class="ambient-orb ambient-orb-2"></div>
@@ -556,10 +704,11 @@ def resolve_references(user_input, messages, profile, schemes_discussed):
 
 # ===== SIDEBAR =====
 with st.sidebar:
-    st.markdown("""<div style="text-align:center; padding:1rem 0 0.5rem;">
-        <span style="font-size:2.5rem;">🌉</span>
-        <div style="font-size:1.2rem; font-weight:700; color:#FF9933!important; margin-top:0.3rem;">SETU — सेतु</div>
-        <div style="font-size:0.7rem; opacity:0.6;">AI-Powered Scheme Discovery</div>
+    st.markdown(f"""<div class="sb-brand">
+        <span class="sb-logo">🌉</span>
+        <div class="sb-title">SETU — सेतु</div>
+        <div class="sb-subtitle">AI-Powered Scheme Discovery</div>
+        <div class="sb-live-pill"><span class="sb-dot"></span> {len(SCHEME_DB)} Schemes Ready</div>
     </div>""", unsafe_allow_html=True)
 
     st.divider()
@@ -637,10 +786,14 @@ with st.sidebar:
         st.divider()
 
     # About
-    st.markdown(f"""<div class="sb-card"><p>
-    🤖 <b>{ACTIVE_MODEL}</b> via Groq<br/>📚 <b>{len(SCHEME_DB)} schemes</b> verified<br/>
-    ✅ <b>Cited claims</b><br/>🌐 <b>Hindi + English</b><br/>🏛️ <b>SDG 1,4,8,10</b>
-    </p></div>""", unsafe_allow_html=True)
+    st.markdown(f"""<div class="sb-card">
+        <div style="font-size:0.72rem;font-weight:700;color:#FFB366!important;letter-spacing:0.6px;text-transform:uppercase;margin-bottom:0.45rem;">⚡ Powered By</div>
+        <div style="font-size:0.76rem;line-height:1.6;color:#E2E8F0!important;">
+            🤖 <b>{ACTIVE_MODEL}</b> (Groq)<br/>
+            📚 <b>{len(SCHEME_DB)} schemes</b> • ✅ <b>Cited claims</b><br/>
+            🌐 <b>Hindi + English</b> • 🏛️ <b>SDG 1,4,8,10</b>
+        </div>
+    </div>""", unsafe_allow_html=True)
 
 
 # ===== PAGE: HOME =====
