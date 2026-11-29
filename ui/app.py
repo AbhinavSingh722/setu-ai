@@ -376,6 +376,69 @@ header[data-testid="stHeader"] {{background: transparent;}}
 details summary {{ cursor: pointer; user-select: none; }}
 details summary:hover {{ opacity: 0.85; }}
 details[open] summary {{ margin-bottom: 0.3rem; }}
+
+/* Elevated, high-contrast input widgets across all pages */
+[data-testid="stWidgetLabel"] p {{
+    font-weight: 600 !important;
+    font-size: 0.9rem !important;
+    color: {TEXT_PRIMARY} !important;
+}}
+[data-baseweb="select"] > div,
+[data-baseweb="input"] > div,
+[data-baseweb="base-input"],
+[data-testid="stNumberInput"] > div > div,
+[data-testid="stTextInput"] > div > div,
+[data-testid="stTextArea"] textarea {{
+    background-color: {INPUT_BG} !important;
+    color: {TEXT_PRIMARY} !important;
+    border: 1.5px solid {"rgba(255, 138, 0, 0.45)" if not dm else "rgba(255, 153, 51, 0.38)"} !important;
+    border-radius: 12px !important;
+    box-shadow: {"0 3px 12px rgba(255, 138, 0, 0.08)" if not dm else "0 3px 12px rgba(0, 0, 0, 0.28)"} !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+}}
+[data-baseweb="select"] > div:hover,
+[data-baseweb="input"] > div:hover,
+[data-baseweb="base-input"]:hover,
+[data-testid="stNumberInput"] > div > div:hover,
+[data-testid="stTextInput"] > div > div:hover,
+[data-testid="stTextArea"] textarea:hover {{
+    border-color: #FF8800 !important;
+    box-shadow: 0 4px 16px rgba(255, 138, 0, 0.18) !important;
+}}
+[data-baseweb="select"] > div:focus-within,
+[data-baseweb="input"] > div:focus-within,
+[data-baseweb="base-input"]:focus-within,
+[data-testid="stNumberInput"] > div > div:focus-within,
+[data-testid="stTextInput"] > div > div:focus-within,
+[data-testid="stTextArea"] textarea:focus {{
+    border-color: #FF6B00 !important;
+    box-shadow: 0 0 0 3px rgba(255, 107, 0, 0.20) !important;
+}}
+[data-baseweb="select"] span,
+[data-baseweb="select"] input,
+[data-baseweb="input"] input,
+[data-testid="stTextInput"] input,
+[data-testid="stNumberInput"] input {{
+    color: {TEXT_PRIMARY} !important;
+    -webkit-text-fill-color: {TEXT_PRIMARY} !important;
+}}
+[data-baseweb="select"] svg {{
+    fill: {"#FF6B00" if not dm else "#FFB366"} !important;
+}}
+[data-testid="stChatInput"] > div {{
+    background-color: {INPUT_BG} !important;
+    border: 1.5px solid {"rgba(255, 138, 0, 0.5)" if not dm else "rgba(255, 153, 51, 0.4)"} !important;
+    border-radius: 16px !important;
+    box-shadow: 0 4px 18px rgba(255, 138, 0, 0.10) !important;
+}}
+[data-testid="stVerticalBlockBorderWrapper"] {{
+    background: {CARD_BG} !important;
+    backdrop-filter: blur(12px);
+    border: 1px solid {BORDER_COLOR} !important;
+    border-radius: 16px !important;
+    padding: 0.85rem 1rem !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04) !important;
+}}
 </style>
 <div class="ambient-orb ambient-orb-1"></div>
 <div class="ambient-orb ambient-orb-2"></div>
@@ -1019,14 +1082,15 @@ elif page == "🔍 Explore Schemes":
     st.markdown(f"Browse **{len(SCHEME_DB)}** verified government schemes across **{len(set(s['level'] for s in SCHEME_DB))}** states and central government.")
 
     # Filters
-    fc1, fc2, fc3 = st.columns(3)
     all_cats = sorted(set(s["cat"] for s in SCHEME_DB))
     all_levels = sorted(set(s["level"] for s in SCHEME_DB))
     all_groups = sorted(set(s["group"] for s in SCHEME_DB))
 
-    f_cat = fc1.selectbox("Filter by Type", ["All"] + all_cats)
-    f_level = fc2.selectbox("Filter by Level", ["All"] + all_levels)
-    f_search = fc3.text_input("🔍 Search schemes", placeholder="Type scheme name...")
+    with st.container(border=True):
+        fc1, fc2, fc3 = st.columns(3)
+        f_cat = fc1.selectbox("Filter by Type", ["All"] + all_cats)
+        f_level = fc2.selectbox("Filter by Level", ["All"] + all_levels)
+        f_search = fc3.text_input("🔍 Search schemes", placeholder="Type scheme name...")
 
     filtered = SCHEME_DB
     if f_cat != "All": filtered = [s for s in filtered if s["cat"] == f_cat]
@@ -1069,10 +1133,11 @@ elif page == "⚖️ Compare Schemes":
     st.markdown("Select 2-3 schemes to compare their eligibility, benefits, and documents.")
 
     scheme_names = [s["name"] for s in SCHEME_DB]
-    cc1, cc2, cc3 = st.columns(3)
-    s1 = cc1.selectbox("Scheme 1", ["(none)"] + scheme_names, key="cmp1")
-    s2 = cc2.selectbox("Scheme 2", ["(none)"] + scheme_names, key="cmp2")
-    s3 = cc3.selectbox("Scheme 3 (optional)", ["(none)"] + scheme_names, key="cmp3")
+    with st.container(border=True):
+        cc1, cc2, cc3 = st.columns(3)
+        s1 = cc1.selectbox("Scheme 1", ["(none)"] + scheme_names, key="cmp1")
+        s2 = cc2.selectbox("Scheme 2", ["(none)"] + scheme_names, key="cmp2")
+        s3 = cc3.selectbox("Scheme 3 (optional)", ["(none)"] + scheme_names, key="cmp3")
 
     selected = [s for s in [s1, s2, s3] if s != "(none)"]
 
