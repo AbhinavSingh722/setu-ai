@@ -31,3 +31,6 @@ env/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Runtime stats
+data/runtime_stats.json

@@ -15,8 +15,11 @@ import json
 from dataclasses import dataclass, field
 from typing import Optional
 
+from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langchain_core.messages import HumanMessage, SystemMessage
+
+load_dotenv()
 
 # Add parent directory to path for imports
 import sys
@@ -27,7 +30,7 @@ from ingestion.chroma_store import SetuVectorStore, RetrievalResult
 
 # --- Configuration ---
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 ELIGIBILITY_SYSTEM_PROMPT = """You are the Eligibility & Scheme Agent for SETU, an AI system that helps Indian citizens find government welfare schemes and scholarships they are eligible for.
 
@@ -109,8 +112,8 @@ class EligibilityAgent:
         
         # Initialize LLM (Groq cloud API)
         self.llm = ChatGroq(
-            model=model_name or GROQ_MODEL,
-            api_key=GROQ_API_KEY,
+            model=model_name or os.getenv("GROQ_MODEL", GROQ_MODEL),
+            api_key=os.getenv("GROQ_API_KEY", GROQ_API_KEY),
             temperature=0.1,
             max_tokens=1024,
         )

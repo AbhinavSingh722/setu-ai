@@ -10,12 +10,15 @@ import os
 from dataclasses import dataclass, field
 from typing import Optional
 
+from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langchain_core.messages import HumanMessage, SystemMessage
 
+load_dotenv()
+
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 PLANNER_SYSTEM_PROMPT = """You are the Planner & Action Agent for SETU. Your job is to create a clear, actionable plan for the user based on the scheme/opportunity recommendations they've received.
 
@@ -54,8 +57,8 @@ class PlannerAgent:
         model_name: str = None,
     ):
         self.llm = ChatGroq(
-            model=model_name or GROQ_MODEL,
-            api_key=GROQ_API_KEY,
+            model=model_name or os.getenv("GROQ_MODEL", GROQ_MODEL),
+            api_key=os.getenv("GROQ_API_KEY", GROQ_API_KEY),
             temperature=0.2,
             max_tokens=1024,
         )

@@ -39,6 +39,7 @@ class SetuState(TypedDict):
     """Shared state passed between agents in the graph."""
     # Input
     user_message: str
+    conversation_history: list
     
     # Language Agent output
     intake: Optional[dict]
@@ -72,19 +73,27 @@ class SetuState(TypedDict):
 def language_node(state: SetuState) -> dict:
     """Run Language & Intake agent."""
     agent = LanguageAgent()
-    result = agent.run(state["user_message"])
+    result = agent.run(
+        state["user_message"],
+        conversation_history=state.get("conversation_history", []),
+    )
+    # Merge extracted profile with any saved profile from UI (UI profile takes precedence on missing fields)
+    merged_profile = dict(state.get("user_profile") or {})
+    for k, v in (result.user_profile or {}).items():
+        if v and not merged_profile.get(k):
+            merged_profile[k] = v
     
     return {
         "intake": {
             "detected_language": result.detected_language,
             "intent": result.intent,
-            "user_profile": result.user_profile,
+            "user_profile": merged_profile,
             "query_summary_en": result.query_summary_en,
             "status": result.status,
         },
         "detected_language": result.detected_language,
         "intent": result.intent,
-        "user_profile": result.user_profile or {},
+        "user_profile": merged_profile,
         "query_en": result.query_summary_en,
         "agent_trace": state.get("agent_trace", []) + [
             f"[Language Agent] Detected: {result.detected_language}, Intent: {result.intent}"
@@ -369,6 +378,7 @@ def run_setu(user_message: str, conversation_history: list = None, user_profile:
     
     initial_state = {
         "user_message": user_message,
+        "conversation_history": conversation_history or [],
         "detected_language": "en",
         "intent": "",
         "user_profile": user_profile or {},

@@ -7,16 +7,41 @@ Features: Multi-page nav, Profile form, Animated pipeline, Eligibility calculato
 """
 import os, sys, json, time, datetime, base64, io, re, textwrap
 import streamlit as st
+from dotenv import load_dotenv
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"))
+
+# Bridge Streamlit Cloud secrets to environment variables if not already set
+if not os.getenv("GROQ_API_KEY"):
+    try:
+        if "GROQ_API_KEY" in st.secrets:
+            os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
+    except Exception:
+        pass
+
 from agents.orchestrator import run_setu
 from ingestion.chroma_store import SetuVectorStore
+from ui.data_catalog import SCHEME_DB, CAT_COLORS, HELPLINES, SUCCESS_STORIES
+from ui.stats_store import load_stats, save_stats
+from ui.export_utils import generate_chat_text, generate_chat_pdf, generate_checklist_pdf
 
 # ===== PAGE CONFIG =====
 st.set_page_config(
     page_title="SETU - सेतु | AI Bridge to Your Rights",
     page_icon="🌉", layout="wide", initial_sidebar_state="expanded",
 )
+
+
+@st.cache_resource(show_spinner="Indexing government schemes database...")
+def init_vector_store():
+    """Initialize ChromaDB and auto-ingest scheme docs if empty (e.g. fresh cloud deploy)."""
+    store = SetuVectorStore()
+    store.ensure_populated()
+    return store
+
+
+init_vector_store()
 
 # ===== DARK MODE STATE =====
 if "dark_mode" not in st.session_state:
@@ -25,26 +50,39 @@ if "dark_mode" not in st.session_state:
 dm = st.session_state.dark_mode
 
 # ===== THEME VARIABLES =====
+ACTIVE_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 if dm:
-    BG_MAIN = "#0f1117"
-    BG_CARD = "#1e1e2e"
-    BG_CARD_HOVER = "#2a2a3e"
-    TEXT_PRIMARY = "#E8E0D8"
-    TEXT_SECONDARY = "#a0a0b0"
-    TEXT_MUTED = "#707080"
-    BORDER_COLOR = "rgba(255,153,51,0.2)"
-    CARD_BG = "#1e1e2e"
-    CARD_TEXT = "#E8E0D8"
-    INPUT_BG = "#2a2a3e"
+    BG_MAIN = "#0b0f19"
+    BG_MESH = (
+        "radial-gradient(at 12% 15%, rgba(255, 153, 51, 0.14) 0px, transparent 48%), "
+        "radial-gradient(at 88% 10%, rgba(59, 130, 246, 0.14) 0px, transparent 45%), "
+        "radial-gradient(at 80% 88%, rgba(16, 185, 129, 0.10) 0px, transparent 48%), "
+        "linear-gradient(180deg, #0b0f19 0%, #111827 100%)"
+    )
+    BG_CARD = "rgba(30, 34, 52, 0.78)"
+    BG_CARD_HOVER = "rgba(42, 46, 68, 0.90)"
+    TEXT_PRIMARY = "#F3F4F6"
+    TEXT_SECONDARY = "#CBD5E1"
+    TEXT_MUTED = "#94A3B8"
+    BORDER_COLOR = "rgba(255,153,51,0.22)"
+    CARD_BG = "rgba(30, 34, 52, 0.78)"
+    CARD_TEXT = "#F3F4F6"
+    INPUT_BG = "#1e2234"
 else:
-    BG_MAIN = "#ffffff"
-    BG_CARD = "#FFFAF5"
-    BG_CARD_HOVER = "#FFF3E0"
+    BG_MAIN = "#FFFBF5"
+    BG_MESH = (
+        "radial-gradient(at 10% 10%, rgba(255, 153, 51, 0.16) 0px, transparent 45%), "
+        "radial-gradient(at 90% 15%, rgba(16, 185, 129, 0.10) 0px, transparent 42%), "
+        "radial-gradient(at 50% 90%, rgba(99, 102, 241, 0.08) 0px, transparent 50%), "
+        "linear-gradient(180deg, #FFFBF5 0%, #FFF7ED 55%, #FFFFFF 100%)"
+    )
+    BG_CARD = "rgba(255, 255, 255, 0.84)"
+    BG_CARD_HOVER = "rgba(255, 243, 224, 0.92)"
     TEXT_PRIMARY = "#2D1B00"
     TEXT_SECONDARY = "#4B5563"
     TEXT_MUTED = "#8B7355"
-    BORDER_COLOR = "#FFE0B2"
-    CARD_BG = "#FFFAF5"
+    BORDER_COLOR = "rgba(255, 179, 102, 0.45)"
+    CARD_BG = "rgba(255, 255, 255, 0.84)"
     CARD_TEXT = "#2D1B00"
     INPUT_BG = "#ffffff"
 
@@ -60,7 +98,21 @@ st.markdown(f"""
     --bg-card: {CARD_BG}; --text-primary: {CARD_TEXT}; --border: {BORDER_COLOR};
 }}
 
-.stApp {{ font-family: 'Inter', 'Noto Sans Devanagari', sans-serif !important; }}
+.stApp {{
+    font-family: 'Inter', 'Noto Sans Devanagari', sans-serif !important;
+    background: {BG_MESH} !important;
+    background-attachment: fixed !important;
+    color: {TEXT_PRIMARY} !important;
+}}
+.stApp h1, .stApp h2, .stApp h3, .stApp p, .stApp li, .stApp label, [data-testid="stMetricValue"], [data-testid="stMetricLabel"] {{
+    color: {TEXT_PRIMARY};
+}}
+[data-testid="stExpander"] {{
+    background: {CARD_BG} !important;
+    backdrop-filter: blur(10px);
+    border: 1px solid {BORDER_COLOR} !important;
+    border-radius: 14px !important;
+}}
 #MainMenu, footer {{visibility: hidden;}}
 header[data-testid="stHeader"] {{background: transparent;}}
 
@@ -77,11 +129,15 @@ header[data-testid="stHeader"] {{background: transparent;}}
 
 /* Hero */
 .hero-section {{
-    background: linear-gradient(135deg, #FF6B00 0%, #FF9933 30%, #FFB366 60%, #F5A623 100%);
-    padding: 2.5rem 2rem 2rem; border-radius: 20px; margin-bottom: 2rem;
+    background: linear-gradient(125deg, #FF5E00 0%, #FF9933 35%, #F59E0B 70%, #EA580C 100%);
+    background-size: 200% 200%;
+    animation: gradientShift 10s ease infinite;
+    padding: 2.6rem 2rem 2.1rem; border-radius: 22px; margin-bottom: 2rem;
     color: white; text-align: center; position: relative; overflow: hidden;
-    box-shadow: 0 8px 32px rgba(255,107,0,0.3);
+    box-shadow: 0 14px 40px rgba(255,107,0,0.28);
+    border-top: 4px solid rgba(255,255,255,0.45);
 }}
+@keyframes gradientShift {{ 0% {{ background-position: 0% 50%; }} 50% {{ background-position: 100% 50%; }} 100% {{ background-position: 0% 50%; }} }}
 .hero-section::before {{
     content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
     background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
@@ -109,8 +165,8 @@ header[data-testid="stHeader"] {{background: transparent;}}
 
 /* Feature cards */
 .feature-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 2rem; }}
-.feature-card {{ background: {CARD_BG}; border: 1px solid {BORDER_COLOR}; border-radius: 16px; padding: 1.2rem; text-align: center; transition: all 0.3s; color: {CARD_TEXT}; }}
-.feature-card:hover {{ transform: translateY(-4px); box-shadow: 0 8px 40px rgba(255,153,51,0.15); border-color: #FF9933; }}
+.feature-card {{ background: {CARD_BG}; backdrop-filter: blur(12px); border: 1px solid {BORDER_COLOR}; border-radius: 16px; padding: 1.25rem; text-align: center; transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1); color: {CARD_TEXT}; box-shadow: 0 4px 20px rgba(0,0,0,0.04); }}
+.feature-card:hover {{ transform: translateY(-5px); box-shadow: 0 12px 36px rgba(255,153,51,0.18); border-color: #FF9933; }}
 .feature-icon {{ font-size: 2rem; margin-bottom: 0.5rem; display: block; }}
 .feature-title {{ font-size: 0.9rem; font-weight: 600; color: {CARD_TEXT}; margin-bottom: 0.3rem; }}
 .feature-desc {{ font-size: 0.78rem; color: {TEXT_MUTED}; line-height: 1.4; }}
@@ -188,8 +244,8 @@ header[data-testid="stHeader"] {{background: transparent;}}
 .profile-summary {{ background: rgba(255,255,255,0.04); border: 1px solid rgba(255,153,51,0.12); border-radius: 10px; padding: 0.6rem; margin: 0.3rem 0 0.5rem; }}
 
 /* Scheme cards — force light/themed bg */
-.scheme-card {{ background: {CARD_BG} !important; border: 1px solid {BORDER_COLOR}; border-radius: 16px; padding: 1.2rem; margin-bottom: 1rem; transition: all 0.3s; color: {CARD_TEXT} !important; }}
-.scheme-card:hover {{ box-shadow: 0 8px 30px rgba(255,153,51,0.15); border-color: #FF9933; }}
+.scheme-card {{ background: {CARD_BG} !important; backdrop-filter: blur(12px); border: 1px solid {BORDER_COLOR}; border-radius: 16px; padding: 1.2rem; margin-bottom: 1rem; transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1); color: {CARD_TEXT} !important; box-shadow: 0 4px 18px rgba(0,0,0,0.04); }}
+.scheme-card:hover {{ transform: translateY(-2px); box-shadow: 0 10px 30px rgba(255,153,51,0.16); border-color: #FF9933; }}
 .scheme-card * {{ color: {CARD_TEXT} !important; }}
 .scheme-name {{ font-size: 1.05rem; font-weight: 700; color: #C2410C !important; margin-bottom: 0.4rem; }}
 .scheme-meta {{ font-size: 0.78rem; color: {TEXT_MUTED} !important; margin-bottom: 0.5rem; }}
@@ -301,332 +357,20 @@ details[open] summary {{ margin-bottom: 0.3rem; }}
 
 
 # ===== SESSION STATE =====
+_persisted_stats = load_stats()
 defaults = {
     "messages": [], "agent_trace": [], "verification_data": None,
     "user_profile": {},
     "conversation_history": [],  # Multi-turn memory
     "schemes_discussed": [],  # Track discussed schemes
-    "feedback": {},  # Message feedback (idx: "up"/"down")
-    "users_helped": 1247,  # Impact counter (simulated)
-    "total_benefits": 8530000,  # Total benefits found (simulated)
+    "feedback": _persisted_stats["feedback"],  # Message feedback (idx: "up"/"down")
+    "users_helped": _persisted_stats["users_helped"],  # Persisted impact counter
+    "total_benefits": _persisted_stats["total_benefits"],  # Persisted benefits found
     "compare_schemes": [],  # Schemes selected for comparison
 }
 for k, v in defaults.items():
     if k not in st.session_state:
         st.session_state[k] = v
-
-
-# ===== SCHEME DATA (EXPANDED — 33 schemes) =====
-SCHEME_DB = [
-    {"name": "Post-Matric Scholarship for SC Students", "cat": "Scholarship", "group": "SC", "level": "Central", "icon": "🎓",
-     "benefits": "Full tuition + maintenance allowance", "income_limit": 250000, "url": "https://scholarships.gov.in",
-     "documents": "Caste certificate, Income certificate, Mark sheets, Aadhaar, Bank account", "deadline": "Oct-Dec (yearly)"},
-    {"name": "Post-Matric Scholarship for ST Students", "cat": "Scholarship", "group": "ST", "level": "Central", "icon": "🎓",
-     "benefits": "Full tuition + maintenance allowance", "income_limit": 250000, "url": "https://scholarships.gov.in",
-     "documents": "Tribe certificate, Income certificate, Mark sheets, Aadhaar, Bank account", "deadline": "Oct-Dec (yearly)"},
-    {"name": "Pre-Matric Scholarship for Minorities", "cat": "Scholarship", "group": "Minority", "level": "Central", "icon": "🎓",
-     "benefits": "Admission + tuition + maintenance", "income_limit": 100000, "url": "https://scholarships.gov.in",
-     "documents": "Minority certificate, Income certificate, Mark sheets, Aadhaar", "deadline": "Sep-Nov (yearly)"},
-    {"name": "Post-Matric Scholarship for OBC", "cat": "Scholarship", "group": "OBC", "level": "Central", "icon": "🎓",
-     "benefits": "Tuition + exam fees + maintenance", "income_limit": 100000, "url": "https://scholarships.gov.in",
-     "documents": "OBC certificate, Income certificate, Mark sheets, Aadhaar, Bank account", "deadline": "Oct-Dec (yearly)"},
-    {"name": "NMMSS Scholarship", "cat": "Scholarship", "group": "All", "level": "Central", "icon": "🏅",
-     "benefits": "Rs 12,000/year for Class 9-12", "income_limit": 350000, "url": "https://scholarships.gov.in",
-     "documents": "Income certificate, Mark sheets, School bonafide, Aadhaar, Bank account", "deadline": "Oct-Nov (yearly)"},
-    {"name": "Central Sector Scholarship (CSSS)", "cat": "Scholarship", "group": "All", "level": "Central", "icon": "🎓",
-     "benefits": "Rs 10,000-20,000/year for UG/PG", "income_limit": 800000, "url": "https://scholarships.gov.in",
-     "documents": "12th mark sheet (top 20%), Income certificate, Admission proof, Aadhaar, Bank account", "deadline": "Oct-Dec (yearly)"},
-    {"name": "PM Kisan Samman Nidhi", "cat": "Agriculture", "group": "Farmer", "level": "Central", "icon": "🌾",
-     "benefits": "Rs 6,000/year in 3 instalments", "income_limit": None, "url": "https://pmkisan.gov.in",
-     "documents": "Aadhaar, Land records (Khasra/Khatauni), Bank account", "deadline": "Open (ongoing)"},
-    {"name": "Sukanya Samriddhi Yojana", "cat": "Savings", "group": "Girl Child", "level": "Central", "icon": "👧",
-     "benefits": "8.2% interest, tax-free maturity", "income_limit": None, "url": "https://www.nsiindia.gov.in",
-     "documents": "Girl child birth certificate, Guardian's Aadhaar, PAN card", "deadline": "Open (anytime)"},
-    {"name": "MGNREGA", "cat": "Employment", "group": "Rural", "level": "Central", "icon": "👷",
-     "benefits": "100 days guaranteed employment", "income_limit": None, "url": "https://nrega.nic.in",
-     "documents": "Job card, Aadhaar, Bank account", "deadline": "Open (ongoing)"},
-    {"name": "Indira Gandhi Widow Pension", "cat": "Pension", "group": "Widow", "level": "Central", "icon": "👵",
-     "benefits": "Rs 300-500/month pension", "income_limit": None, "url": "https://nsap.nic.in",
-     "documents": "Death certificate of husband, Age proof, BPL card, Aadhaar, Bank account", "deadline": "Open (ongoing)"},
-    {"name": "Rajasthan CM Scholarship", "cat": "Scholarship", "group": "SC/ST/OBC", "level": "Rajasthan", "icon": "🎓",
-     "benefits": "Rs 5,000-10,000/year", "income_limit": 250000, "url": "https://sje.rajasthan.gov.in",
-     "documents": "Caste certificate, Income certificate, Mark sheets, Domicile, Jan Aadhaar", "deadline": "Nov-Jan (yearly)"},
-    {"name": "Rajasthan Uttar Matric Scholarship", "cat": "Scholarship", "group": "SC/ST/OBC", "level": "Rajasthan", "icon": "🎓",
-     "benefits": "100% tuition reimbursement", "income_limit": 250000, "url": "https://sje.rajasthan.gov.in",
-     "documents": "Caste certificate, Income certificate, Fee receipt, Domicile, Jan Aadhaar", "deadline": "Nov-Jan (yearly)"},
-    {"name": "Rajasthan Palanhar Yojana", "cat": "Welfare", "group": "Orphan", "level": "Rajasthan", "icon": "🏠",
-     "benefits": "Rs 500-1000/month per child", "income_limit": 120000, "url": "https://sje.rajasthan.gov.in",
-     "documents": "Death certificate of parents, Guardian's Aadhaar, Income certificate, Child's Aadhaar", "deadline": "Open (ongoing)"},
-    {"name": "Anuprati Coaching Yojana", "cat": "Scholarship", "group": "SC/ST/OBC/MBC/EWS", "level": "Rajasthan", "icon": "📚",
-     "benefits": "Free competitive exam coaching", "income_limit": 800000, "url": "https://sje.rajasthan.gov.in",
-     "documents": "Caste certificate, Income certificate, 12th mark sheet, Domicile, Jan Aadhaar", "deadline": "Jul-Sep (yearly)"},
-    {"name": "Devnarayan Scooty Yojana", "cat": "Incentive", "group": "MBC Girls", "level": "Rajasthan", "icon": "🛵",
-     "benefits": "Free scooty for meritorious girls", "income_limit": 250000, "url": "https://hte.rajasthan.gov.in",
-     "documents": "MBC certificate, Income certificate, 12th mark sheet (65%+), College admission proof", "deadline": "Nov-Jan (yearly)"},
-    {"name": "Kali Bai Scooty Yojana", "cat": "Incentive", "group": "SC/ST/OBC/Minority Girls", "level": "Rajasthan", "icon": "🛵",
-     "benefits": "Free scooty for 12th pass girls", "income_limit": 250000, "url": "https://hte.rajasthan.gov.in",
-     "documents": "Caste certificate, Income certificate, 12th mark sheet, College admission proof, Jan Aadhaar", "deadline": "Nov-Jan (yearly)"},
-    {"name": "PMKVY Skill Training", "cat": "Skill", "group": "All", "level": "Central", "icon": "💻",
-     "benefits": "Free skill training + certificate", "income_limit": None, "url": "https://skillindiadigital.gov.in",
-     "documents": "Aadhaar, 10th/12th mark sheet (if available), Photograph", "deadline": "Open (ongoing)"},
-    {"name": "NCS Job Portal", "cat": "Employment", "group": "All", "level": "Central", "icon": "💼",
-     "benefits": "Free job matching & career services", "income_limit": None, "url": "https://ncs.gov.in",
-     "documents": "Aadhaar, Resume, Education certificates", "deadline": "Open (ongoing)"},
-    # ===== NEW SCHEMES (15 additions) =====
-    {"name": "Ayushman Bharat (PM-JAY)", "cat": "Health", "group": "BPL/SECC", "level": "Central", "icon": "🏥",
-     "benefits": "Rs 5 lakh/year health insurance per family", "income_limit": None, "url": "https://pmjay.gov.in",
-     "documents": "Aadhaar card, Ration card/SECC proof, Mobile number", "deadline": "Open (ongoing)",
-     "helpline": "14555"},
-    {"name": "PM Awas Yojana", "cat": "Housing", "group": "BPL/EWS/LIG", "level": "Central", "icon": "🏠",
-     "benefits": "Rs 1.2-2.5 lakh subsidy for pucca house", "income_limit": 300000, "url": "https://pmaymis.gov.in",
-     "documents": "Aadhaar, Income certificate, Land ownership proof, BPL/EWS certificate, Bank account", "deadline": "Open (ongoing)",
-     "helpline": "1800-11-3377"},
-    {"name": "PM Ujjwala Yojana", "cat": "Welfare", "group": "BPL Women", "level": "Central", "icon": "🔥",
-     "benefits": "Free LPG connection + first refill + stove", "income_limit": None, "url": "https://www.pmuy.gov.in",
-     "documents": "BPL card, Aadhaar, Bank account, Passport-size photograph, Address proof", "deadline": "Open (ongoing)",
-     "helpline": "1800-266-6696"},
-    {"name": "Atal Pension Yojana", "cat": "Pension", "group": "Unorganized Workers (18-40)", "level": "Central", "icon": "👴",
-     "benefits": "Rs 1,000-5,000/month pension after 60", "income_limit": None, "url": "https://npscra.nsdl.co.in/scheme-details.php",
-     "documents": "Aadhaar, Bank account with net banking, Mobile number", "deadline": "Open (age 18-40)",
-     "helpline": "1800-889-1030"},
-    {"name": "PM Mudra Yojana", "cat": "Loans", "group": "Micro Entrepreneurs", "level": "Central", "icon": "💰",
-     "benefits": "Up to Rs 10 lakh collateral-free loan", "income_limit": None, "url": "https://www.mudra.org.in",
-     "documents": "Aadhaar, PAN card, Business plan, Address proof, Photographs, Caste certificate (if SC/ST)", "deadline": "Open (ongoing)",
-     "helpline": "1800-180-1111"},
-    {"name": "PM Vishwakarma Yojana", "cat": "Skill/Craft", "group": "Artisans/Craftspeople", "level": "Central", "icon": "🔨",
-     "benefits": "Rs 3 lakh loans + free training + toolkit", "income_limit": None, "url": "https://pmvishwakarma.gov.in",
-     "documents": "Aadhaar, Caste certificate (if applicable), Trade proof, Bank account, Photograph", "deadline": "Open (ongoing)",
-     "helpline": "1800-599-3957"},
-    {"name": "Stand-Up India", "cat": "Loans", "group": "SC/ST/Women", "level": "Central", "icon": "🚀",
-     "benefits": "Rs 10 lakh - 1 crore for enterprises", "income_limit": None, "url": "https://www.standupmitra.in",
-     "documents": "Aadhaar, PAN, Caste/gender certificate, Business plan, Project report, Bank statements", "deadline": "Open (ongoing)",
-     "helpline": "1800-180-1111"},
-    {"name": "PM Matru Vandana Yojana", "cat": "Maternity", "group": "Pregnant Women", "level": "Central", "icon": "🤱",
-     "benefits": "Rs 5,000-6,000 for first pregnancy", "income_limit": None, "url": "https://pmmvy.wcd.gov.in",
-     "documents": "Aadhaar, MCP card (Mother-Child Protection), Bank passbook, LMP certificate from ANM", "deadline": "Open (ongoing)",
-     "helpline": "181 (Women Helpline)"},
-    {"name": "National Family Benefit Scheme", "cat": "Welfare", "group": "BPL Families", "level": "Central", "icon": "🏡",
-     "benefits": "Rs 20,000 lump-sum on death of breadwinner", "income_limit": None, "url": "https://nsap.nic.in",
-     "documents": "Death certificate, BPL card, Aadhaar, Age proof, Bank account", "deadline": "Within 1 year of death",
-     "helpline": "1800-111-555"},
-    {"name": "PM Fasal Bima Yojana", "cat": "Agriculture", "group": "Farmers", "level": "Central", "icon": "🌾",
-     "benefits": "Crop insurance at 1.5-5% premium", "income_limit": None, "url": "https://pmfby.gov.in",
-     "documents": "Land records, Aadhaar, Bank account, Sowing certificate from Patwari", "deadline": "Kharif: Jul, Rabi: Dec",
-     "helpline": "1800-200-7710"},
-    {"name": "Ladli Behna Yojana (MP)", "cat": "Women", "group": "Women (21-60)", "level": "Madhya Pradesh", "icon": "👩",
-     "benefits": "Rs 1,250/month for eligible women", "income_limit": 250000, "url": "https://ladlibahna.mp.gov.in",
-     "documents": "Aadhaar, Samagra ID, Bank account, Age proof, Income certificate", "deadline": "Open (ongoing)",
-     "helpline": "0755-2700800"},
-    {"name": "UP Kanya Sumangala Yojana", "cat": "Girl Child", "group": "Girl Child (UP)", "level": "Uttar Pradesh", "icon": "👧",
-     "benefits": "Rs 15,000 in 6 instalments (birth to graduation)", "income_limit": 300000, "url": "https://mksy.up.gov.in",
-     "documents": "Birth certificate, Aadhaar, Family income certificate, Bank account, School enrolment proof", "deadline": "Open (ongoing)",
-     "helpline": "1800-180-5131"},
-    {"name": "Rajasthan Chiranjeevi Yojana", "cat": "Health", "group": "All (Rajasthan)", "level": "Rajasthan", "icon": "🏥",
-     "benefits": "Rs 25 lakh health insurance per family", "income_limit": None, "url": "https://chiranjeevi.rajasthan.gov.in",
-     "documents": "Jan Aadhaar, Aadhaar, Mobile number", "deadline": "Open (ongoing)",
-     "helpline": "181"},
-    {"name": "Bihar Student Credit Card", "cat": "Education Loan", "group": "Students (Bihar)", "level": "Bihar", "icon": "🎓",
-     "benefits": "Rs 4 lakh education loan at 0% interest", "income_limit": None, "url": "https://www.7nishchay-yuvaupmission.bihar.gov.in",
-     "documents": "Aadhaar, 12th mark sheet, Admission letter, Bank account, Income certificate, Photographs", "deadline": "Open (ongoing)",
-     "helpline": "1800-345-6444"},
-    {"name": "Free Ration (NFSA)", "cat": "Food Security", "group": "BPL/AAY/PHH", "level": "Central", "icon": "🍚",
-     "benefits": "5 kg free grain per person per month", "income_limit": None, "url": "https://nfsa.gov.in",
-     "documents": "Ration card (PHH/AAY), Aadhaar (for biometric auth at FPS)", "deadline": "Open (ongoing)",
-     "helpline": "1800-11-0841"},
-]
-
-CAT_COLORS = {
-    "Scholarship": "#4338CA", "Welfare": "#B45309", "Savings": "#059669",
-    "Employment": "#047857", "Pension": "#BE185D", "Incentive": "#7C3AED",
-    "Skill": "#3730A3", "Health": "#DC2626", "Housing": "#EA580C",
-    "Agriculture": "#16A34A", "Loans": "#2563EB", "Maternity": "#DB2777",
-    "Women": "#E11D48", "Girl Child": "#C026D3", "Food Security": "#CA8A04",
-    "Education Loan": "#7C3AED", "Skill/Craft": "#4F46E5",
-}
-
-# ===== HELPLINE DATABASE =====
-HELPLINES = [
-    {"name": "PM Kisan Helpline", "number": "155261", "desc": "PM Kisan Samman Nidhi queries", "icon": "🌾"},
-    {"name": "Ayushman Bharat (PM-JAY)", "number": "14555", "desc": "Health insurance card & hospital queries", "icon": "🏥"},
-    {"name": "PM Awas Yojana", "number": "1800-11-3377", "desc": "Housing scheme queries (toll-free)", "icon": "🏠"},
-    {"name": "Scholarship Helpline", "number": "0120-6619540", "desc": "National Scholarship Portal queries", "icon": "🎓"},
-    {"name": "MGNREGA Helpline", "number": "1800-345-3722", "desc": "Job card & wage queries (toll-free)", "icon": "👷"},
-    {"name": "Women Helpline", "number": "181", "desc": "Women's safety, PM Matru Vandana queries", "icon": "👩"},
-    {"name": "MUDRA / Stand-Up India", "number": "1800-180-1111", "desc": "Micro-loan & enterprise queries", "icon": "💰"},
-    {"name": "Food/Ration Helpline", "number": "1800-11-0841", "desc": "NFSA ration card & PDS queries", "icon": "🍚"},
-    {"name": "PM Vishwakarma", "number": "1800-599-3957", "desc": "Artisan scheme queries", "icon": "🔨"},
-    {"name": "Chiranjeevi (Rajasthan)", "number": "181", "desc": "Rajasthan health insurance queries", "icon": "🏥"},
-    {"name": "Bihar Student Credit Card", "number": "1800-345-6444", "desc": "Education loan queries for Bihar students", "icon": "🎓"},
-    {"name": "CSC Locator", "number": "1800-121-3468", "desc": "Find nearest Common Service Center", "icon": "📍", "url": "https://locator.csccloud.in/"},
-]
-
-# ===== SUCCESS STORIES =====
-SUCCESS_STORIES = [
-    {"name": "Raju, Jaipur", "emoji": "🎓", "story": "Found 3 scholarships worth ₹50,000 through SETU. First in family to attend college!", "impact": "₹50,000 scholarship", "scheme": "Post-Matric SC Scholarship"},
-    {"name": "Sunita Devi, Alwar", "emoji": "🏥", "story": "Got Ayushman Bharat card and free surgery worth ₹2.5 lakh for her husband's heart treatment.", "impact": "₹2.5 lakh medical coverage", "scheme": "Ayushman Bharat (PM-JAY)"},
-    {"name": "Ramesh, Udaipur", "emoji": "🌾", "story": "Enrolled in PM Kisan and PM Fasal Bima. Now gets ₹6,000/year + crop insurance for his 3 acres.", "impact": "₹6,000/year + crop safety", "scheme": "PM Kisan + PM Fasal Bima"},
-    {"name": "Fatima, Bhopal", "emoji": "💰", "story": "Got ₹3 lakh MUDRA loan to start her tailoring business. Now employs 4 women from her village.", "impact": "₹3 lakh loan, 4 jobs created", "scheme": "PM Mudra Yojana"},
-]
-
-
-# ===== HELPER: Generate chat export text =====
-def generate_chat_text():
-    """Generate plain text version of chat for export."""
-    lines = ["SETU — सेतु | Chat Export", f"Date: {datetime.datetime.now().strftime('%d %B %Y, %I:%M %p')}", "=" * 50, ""]
-    for msg in st.session_state.messages:
-        role = "You" if msg["role"] == "user" else "SETU"
-        lines.append(f"[{role}]")
-        lines.append(msg["content"])
-        lines.append("")
-    if st.session_state.user_profile:
-        lines.extend(["", "--- Your Profile ---"])
-        for k, v in st.session_state.user_profile.items():
-            lines.append(f"  {k}: {v}")
-    lines.extend(["", "---", "Generated by SETU — AI Bridge to Your Rights", "https://setu-ai.streamlit.app"])
-    return "\n".join(lines)
-
-
-# ===== HELPER: Generate PDF export =====
-def generate_chat_pdf():
-    """Generate a PDF version of the chat conversation."""
-    try:
-        from fpdf import FPDF
-
-        class SetuPDF(FPDF):
-            def header(self):
-                self.set_font("Helvetica", "B", 14)
-                self.cell(0, 10, "SETU -- AI Bridge to Your Rights", ln=True, align="C")
-                self.set_font("Helvetica", "", 9)
-                self.cell(0, 5, f"Generated: {datetime.datetime.now().strftime('%d %B %Y, %I:%M %p')}", ln=True, align="C")
-                self.ln(5)
-                self.set_draw_color(255, 153, 51)
-                self.line(10, self.get_y(), 200, self.get_y())
-                self.ln(5)
-
-            def footer(self):
-                self.set_y(-15)
-                self.set_font("Helvetica", "I", 8)
-                self.cell(0, 10, f"Page {self.page_no()}/{{nb}} | SETU - setu-ai.streamlit.app", align="C")
-
-        pdf = SetuPDF()
-        pdf.alias_nb_pages()
-        pdf.add_page()
-        pdf.set_auto_page_break(auto=True, margin=20)
-
-        # User profile section
-        if st.session_state.user_profile:
-            pdf.set_font("Helvetica", "B", 11)
-            pdf.cell(0, 8, "Your Profile", ln=True)
-            pdf.set_font("Helvetica", "", 9)
-            for k, v in st.session_state.user_profile.items():
-                pdf.cell(0, 5, f"  {k}: {v}", ln=True)
-            pdf.ln(5)
-
-        # Chat messages
-        pdf.set_font("Helvetica", "B", 11)
-        pdf.cell(0, 8, "Conversation", ln=True)
-        pdf.ln(2)
-
-        for msg in st.session_state.messages:
-            role = "You" if msg["role"] == "user" else "SETU"
-            if msg["role"] == "user":
-                pdf.set_fill_color(255, 243, 224)
-                pdf.set_font("Helvetica", "B", 9)
-            else:
-                pdf.set_fill_color(240, 253, 244)
-                pdf.set_font("Helvetica", "B", 9)
-
-            pdf.cell(0, 6, f"[{role}]", ln=True, fill=True)
-            pdf.set_font("Helvetica", "", 9)
-            # Clean markdown and encode safely
-            content = msg["content"]
-            content = re.sub(r'[*#`]', '', content)  # Strip markdown
-            content = content.encode('latin-1', 'replace').decode('latin-1')
-            pdf.multi_cell(0, 5, content)
-            pdf.ln(3)
-
-        return pdf.output()
-    except Exception:
-        # Fallback: return text as bytes
-        return generate_chat_text().encode("utf-8")
-
-
-# ===== HELPER: Generate Document Checklist PDF =====
-def generate_checklist_pdf(matched_schemes):
-    """Generate a printable document checklist PDF for matched schemes."""
-    try:
-        from fpdf import FPDF
-
-        class ChecklistPDF(FPDF):
-            def header(self):
-                self.set_font("Helvetica", "B", 14)
-                self.cell(0, 10, "SETU -- Document Checklist", ln=True, align="C")
-                self.set_font("Helvetica", "", 9)
-                self.cell(0, 5, f"Generated: {datetime.datetime.now().strftime('%d %B %Y, %I:%M %p')}", ln=True, align="C")
-                self.ln(3)
-                self.set_draw_color(255, 153, 51)
-                self.line(10, self.get_y(), 200, self.get_y())
-                self.ln(5)
-
-            def footer(self):
-                self.set_y(-15)
-                self.set_font("Helvetica", "I", 8)
-                self.cell(0, 10, f"Page {self.page_no()}/{{nb}} | SETU - setu-ai.streamlit.app", align="C")
-
-        pdf = ChecklistPDF()
-        pdf.alias_nb_pages()
-        pdf.add_page()
-        pdf.set_auto_page_break(auto=True, margin=20)
-
-        for idx, scheme in enumerate(matched_schemes):
-            # Scheme title
-            pdf.set_font("Helvetica", "B", 11)
-            name_safe = scheme['name'].encode('latin-1', 'replace').decode('latin-1')
-            pdf.cell(0, 8, f"{idx+1}. {name_safe}", ln=True)
-
-            # Benefits
-            pdf.set_font("Helvetica", "", 9)
-            benefits_safe = scheme.get('benefits', 'N/A').encode('latin-1', 'replace').decode('latin-1')
-            pdf.cell(0, 5, f"   Benefits: {benefits_safe}", ln=True)
-
-            # Deadline
-            pdf.cell(0, 5, f"   Deadline: {scheme.get('deadline', 'Check portal')}", ln=True)
-
-            # Portal
-            pdf.set_text_color(0, 102, 204)
-            pdf.cell(0, 5, f"   Portal: {scheme.get('url', 'N/A')}", ln=True)
-            pdf.set_text_color(0, 0, 0)
-
-            # Helpline
-            if scheme.get('helpline'):
-                pdf.cell(0, 5, f"   Helpline: {scheme['helpline']}", ln=True)
-
-            # Document checklist with checkboxes
-            pdf.set_font("Helvetica", "B", 9)
-            pdf.cell(0, 6, "   Documents Required:", ln=True)
-            pdf.set_font("Helvetica", "", 9)
-            docs = scheme.get('documents', 'Check official portal')
-            for doc in docs.split(", "):
-                doc_safe = doc.strip().encode('latin-1', 'replace').decode('latin-1')
-                pdf.cell(5)
-                pdf.cell(5, 5, "[ ]")
-                pdf.cell(0, 5, f" {doc_safe}", ln=True)
-
-            pdf.ln(5)
-            pdf.set_draw_color(200, 200, 200)
-            pdf.line(10, pdf.get_y(), 200, pdf.get_y())
-            pdf.ln(3)
-
-        return pdf.output()
-    except Exception:
-        # Fallback text
-        lines = ["SETU — Document Checklist\n"]
-        for s in matched_schemes:
-            lines.append(f"\n{s['name']}")
-            lines.append(f"  Benefits: {s.get('benefits', 'N/A')}")
-            lines.append(f"  Documents: {s.get('documents', 'Check portal')}")
-            lines.append(f"  Portal: {s.get('url', 'N/A')}")
-        return "\n".join(lines).encode("utf-8")
 
 
 # ===== HELPER: Format response with rich scheme cards =====
@@ -805,7 +549,7 @@ with st.sidebar:
 
     # About
     st.markdown(f"""<div class="sb-card"><p>
-    🤖 <b>Llama 3.1 via Groq</b> cloud<br/>📚 <b>{len(SCHEME_DB)} schemes</b> verified<br/>
+    🤖 <b>{ACTIVE_MODEL}</b> via Groq<br/>📚 <b>{len(SCHEME_DB)} schemes</b> verified<br/>
     ✅ <b>Cited claims</b><br/>🌐 <b>Hindi + English</b><br/>🏛️ <b>SDG 1,4,8,10</b>
     </p></div>""", unsafe_allow_html=True)
 
@@ -868,6 +612,22 @@ if page == "🏠 Home":
         <span class="cat-pill p-skl">💻 Skill Training</span><span class="cat-pill p-wom">👧 Girl Child</span>
     </div>""", unsafe_allow_html=True)
 
+    # Quick Persona Finder
+    st.markdown('<div class="section-header">🎯 Quick Scheme Finder — Who Are You?</div>', unsafe_allow_html=True)
+    p_cols = st.columns(5)
+    personas = [
+        ("🎓 Student", "I am a college/school student looking for scholarships and education loans."),
+        ("🌾 Farmer", "I am a farmer with agricultural land. What schemes and crop insurance can I get?"),
+        ("👩 Woman / Mother", "What government schemes are available for women, maternity, or girl child?"),
+        ("🔨 Artisan / Business", "I want a small business loan or artisan skill training support."),
+        ("🏥 Health / BPL", "My family has low income. What health insurance, housing, and ration schemes exist?"),
+    ]
+    for idx, (col, (label, prompt_q)) in enumerate(zip(p_cols, personas)):
+        if col.button(label, use_container_width=True, key=f"persona_{idx}"):
+            st.session_state.pending_query = prompt_q
+            st.session_state._goto = "💬 Chat"
+            st.rerun()
+
     # Quick actions
     st.markdown('<div class="section-header">🚀 Get Started</div>', unsafe_allow_html=True)
     c1, c2, c3, c4, c5 = st.columns(5)
@@ -883,13 +643,21 @@ if page == "🏠 Home":
         st.session_state._goto = "📞 Helplines & CSC"; st.rerun()
 
     st.markdown(f"""<div class="setu-footer">🌉 SETU — <em>Building bridges to rights and opportunities</em><br/>
-        Powered by <b>Llama 3.1 via Groq</b> • <b>LangGraph</b> • <b>ChromaDB</b> |
+        Powered by <b>{ACTIVE_MODEL} via Groq</b> • <b>LangGraph</b> • <b>ChromaDB</b> |
         SDG 1 • SDG 4 • SDG 8 • SDG 10</div>""", unsafe_allow_html=True)
 
 
 # ===== PAGE: CHAT =====
 elif page == "💬 Chat":
-    st.markdown("## 💬 Chat with SETU")
+    ch_col1, ch_col2 = st.columns([5, 1])
+    ch_col1.markdown("## 💬 Chat with SETU")
+    if st.session_state.messages:
+        if ch_col2.button("🗑️ Clear Chat", key="clear_chat", use_container_width=True):
+            st.session_state.messages = []
+            st.session_state.agent_trace = []
+            st.session_state.verification_data = None
+            st.session_state.schemes_discussed = []
+            st.rerun()
 
     # User Profile Form (collapsible)
     with st.expander("👤 **Set Your Profile** (optional — helps get better results)", expanded=not bool(st.session_state.user_profile)):
@@ -939,7 +707,7 @@ elif page == "💬 Chat":
     if st.session_state.messages:
         with st.expander("📥 **Export & Share Chat**", expanded=False):
             export_cols = st.columns(4)
-            chat_text = generate_chat_text()
+            chat_text = generate_chat_text(st.session_state.messages, st.session_state.user_profile)
 
             # Download as text
             export_cols[0].download_button(
@@ -951,7 +719,7 @@ elif page == "💬 Chat":
             )
 
             # Download as PDF
-            pdf_bytes = generate_chat_pdf()
+            pdf_bytes = generate_chat_pdf(st.session_state.messages, st.session_state.user_profile)
             export_cols[1].download_button(
                 "📥 Download (.pdf)",
                 data=pdf_bytes,
@@ -1002,17 +770,23 @@ elif page == "💬 Chat":
     # Chat history
     for idx, msg in enumerate(st.session_state.messages):
         with st.chat_message(msg["role"], avatar="🙋" if msg["role"] == "user" else "🌉"):
-            st.markdown(msg["content"])
+            if msg["role"] == "assistant":
+                rendered, _ = format_response_with_cards(msg["content"], SCHEME_DB, dm)
+                st.markdown(rendered, unsafe_allow_html=True)
+            else:
+                st.markdown(msg["content"])
             # Feedback buttons for assistant messages
             if msg["role"] == "assistant":
                 fb_cols = st.columns([1, 1, 10])
                 fb_key = f"fb_{idx}"
-                current_fb = st.session_state.feedback.get(idx, None)
+                current_fb = st.session_state.feedback.get(str(idx), st.session_state.feedback.get(idx, None))
                 if fb_cols[0].button("👍" if current_fb != "up" else "✅", key=f"up_{idx}", help="Helpful"):
-                    st.session_state.feedback[idx] = "up"
+                    st.session_state.feedback[str(idx)] = "up"
+                    save_stats(st.session_state.users_helped, st.session_state.total_benefits, st.session_state.feedback)
                     st.rerun()
                 if fb_cols[1].button("👎" if current_fb != "down" else "❌", key=f"dn_{idx}", help="Not helpful"):
-                    st.session_state.feedback[idx] = "down"
+                    st.session_state.feedback[str(idx)] = "down"
+                    save_stats(st.session_state.users_helped, st.session_state.total_benefits, st.session_state.feedback)
                     st.rerun()
 
     # Chat input
@@ -1092,9 +866,16 @@ elif page == "💬 Chat":
                 import threading, queue
                 result_q = queue.Queue()
 
+                history_snapshot = list(st.session_state.messages[:-1])
+                profile_snapshot = dict(st.session_state.user_profile)
+
                 def run_pipeline():
                     try:
-                        r = run_setu(enhanced)
+                        r = run_setu(
+                            enhanced,
+                            conversation_history=history_snapshot,
+                            user_profile=profile_snapshot,
+                        )
                         result_q.put(("ok", r))
                     except Exception as e:
                         result_q.put(("err", str(e)))
@@ -1125,10 +906,11 @@ elif page == "💬 Chat":
                         if scheme not in st.session_state.schemes_discussed:
                             st.session_state.schemes_discussed.append(scheme)
 
-                    # Update impact counters
+                    # Update & persist impact counters
                     st.session_state.users_helped += 1
                     benefit_amount = len(result.get("eligible_schemes", [])) * 15000  # estimate
                     st.session_state.total_benefits += benefit_amount
+                    save_stats(st.session_state.users_helped, st.session_state.total_benefits, st.session_state.feedback)
 
                     # Format response with rich scheme cards
                     formatted_response, matched = format_response_with_cards(response, SCHEME_DB, dm)
@@ -1194,23 +976,23 @@ elif page == "🔍 Explore Schemes":
         helpline = s.get("helpline", "")
         helpline_html = f'<div style="margin-top:0.3rem;font-size:0.78rem;">📞 Helpline: <b>{helpline}</b></div>' if helpline else ""
 
-        st.markdown(f"""
-        <div class="scheme-card">
-            <div class="scheme-name">{s['icon']} {s['name']}</div>
-            <div class="scheme-meta">{s['level']} Government • {income_text} • 📅 {deadline}</div>
-            <span class="scheme-tag" style="background:{color}20; color:{color}; border:1px solid {color}40;">{s['cat']}</span>
-            <span class="scheme-tag" style="background:#FF993320; color:#C2410C; border:1px solid #FF993340;">{s['group']}</span>
-            <div style="margin-top:0.5rem; font-size:0.88rem; color:{TEXT_SECONDARY};">💰 <b>Benefits:</b> {s['benefits']}</div>
-            <details style="margin-top:0.5rem;">
-                <summary style="font-size:0.82rem;cursor:pointer;color:#FF9933;font-weight:600;">📄 Documents & How to Apply</summary>
-                <div style="font-size:0.82rem;margin-top:0.3rem;padding:0.5rem;background:{'#2a2a3e' if dm else '#FFF7ED'};border-radius:8px;">
-                    <b>Documents needed:</b> {docs}<br/>
-                    <b>Deadline:</b> {deadline}
-                </div>
-            </details>
-            {helpline_html}
-            <div style="margin-top:0.3rem; font-size:0.78rem;"><a href="{s['url']}" target="_blank" style="color:#3B82F6;">🔗 Official Portal</a></div>
-        </div>""", unsafe_allow_html=True)
+        st.markdown(textwrap.dedent(f"""\
+<div class="scheme-card">
+<div class="scheme-name">{s['icon']} {s['name']}</div>
+<div class="scheme-meta">{s['level']} Government • {income_text} • 📅 {deadline}</div>
+<span class="scheme-tag" style="background:{color}20; color:{color}; border:1px solid {color}40;">{s['cat']}</span>
+<span class="scheme-tag" style="background:#FF993320; color:#C2410C; border:1px solid #FF993340;">{s['group']}</span>
+<div style="margin-top:0.5rem; font-size:0.88rem; color:{TEXT_SECONDARY};">💰 <b>Benefits:</b> {s['benefits']}</div>
+<details style="margin-top:0.5rem;">
+<summary style="font-size:0.82rem;cursor:pointer;color:#FF9933;font-weight:600;">📄 Documents & How to Apply</summary>
+<div style="font-size:0.82rem;margin-top:0.3rem;padding:0.5rem;background:{'#2a2a3e' if dm else '#FFF7ED'};border-radius:8px;">
+<b>Documents needed:</b> {docs}<br/>
+<b>Deadline:</b> {deadline}
+</div>
+</details>
+{helpline_html}
+<div style="margin-top:0.3rem; font-size:0.78rem;"><a href="{s['url']}" target="_blank" style="color:#3B82F6;">🔗 Official Portal</a></div>
+</div>"""), unsafe_allow_html=True)
 
 
 # ===== PAGE: COMPARE SCHEMES =====
@@ -1290,20 +1072,20 @@ elif page == "⚖️ Compare Schemes":
     else:
         st.info("👆 Select at least 2 schemes above to compare them side-by-side.")
 
-        # Quick suggestions
-        st.markdown("### 💡 Popular Comparisons")
+        # Quick suggestions (clickable!)
+        st.markdown("### 💡 Popular Comparisons (Click to Compare)")
         sugg_cols = st.columns(3)
         suggestions = [
-            ("🏥 Health Schemes", "Ayushman Bharat vs Chiranjeevi"),
-            ("🎓 Scholarship Options", "Central Sector vs Post-Matric SC"),
-            ("💰 Loan Schemes", "MUDRA vs Stand-Up India"),
+            ("🏥 Health Schemes", "Ayushman Bharat (PM-JAY)", "Rajasthan Chiranjeevi Yojana"),
+            ("🎓 Scholarship Options", "Central Sector Scholarship (CSSS)", "Post-Matric Scholarship for SC Students"),
+            ("💰 Loan Schemes", "PM Mudra Yojana", "Stand-Up India"),
         ]
-        for col, (title, desc) in zip(sugg_cols, suggestions):
-            col.markdown(f"""<div class="scheme-card" style="text-align:center;">
-                <div style="font-size:1.5rem;">{title.split()[0]}</div>
-                <div style="font-weight:600;margin:0.3rem 0;">{title}</div>
-                <div style="font-size:0.82rem;color:{TEXT_MUTED};">{desc}</div>
-            </div>""", unsafe_allow_html=True)
+        for idx, (col, (title, left_s, right_s)) in enumerate(zip(sugg_cols, suggestions)):
+            if col.button(f"{title}\n\n{left_s.split('(')[0].strip()} vs {right_s.split('(')[0].strip()}", use_container_width=True, key=f"pop_cmp_{idx}"):
+                st.session_state.cmp1 = left_s
+                st.session_state.cmp2 = right_s
+                st.session_state.cmp3 = "(none)"
+                st.rerun()
 
 
 # ===== PAGE: ELIGIBILITY CHECK =====

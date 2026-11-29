@@ -9,8 +9,11 @@ import os
 from dataclasses import dataclass, field
 from typing import Optional
 
+from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langchain_core.messages import HumanMessage, SystemMessage
+
+load_dotenv()
 
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -19,7 +22,7 @@ from ingestion.chroma_store import SetuVectorStore, RetrievalResult
 
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 OPPORTUNITY_SYSTEM_PROMPT = """You are the Opportunity Agent for SETU. Your job is to recommend livelihood opportunities — skill training, job portals, apprenticeships — to the user based on their situation.
 
@@ -60,8 +63,8 @@ class OpportunityAgent:
         self.store = vector_store or SetuVectorStore()
         
         self.llm = ChatGroq(
-            model=model_name or GROQ_MODEL,
-            api_key=GROQ_API_KEY,
+            model=model_name or os.getenv("GROQ_MODEL", GROQ_MODEL),
+            api_key=os.getenv("GROQ_API_KEY", GROQ_API_KEY),
             temperature=0.1,
             max_tokens=512,
         )

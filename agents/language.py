@@ -13,12 +13,14 @@ import json
 from dataclasses import dataclass, field
 from typing import Optional
 
+from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langchain_core.messages import HumanMessage, SystemMessage
 
+load_dotenv()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 
 INTAKE_SYSTEM_PROMPT = """You are the Language & Intake Agent for SETU. Your job is to:
@@ -78,8 +80,8 @@ class LanguageAgent:
         model_name: str = None,
     ):
         self.llm = ChatGroq(
-            model=model_name or GROQ_MODEL,
-            api_key=GROQ_API_KEY,
+            model=model_name or os.getenv("GROQ_MODEL", GROQ_MODEL),
+            api_key=os.getenv("GROQ_API_KEY", GROQ_API_KEY),
             temperature=0.0,
             max_tokens=512,
         )
@@ -122,19 +124,29 @@ class LanguageAgent:
                 status="fallback",
             )
     
-    def run(self, user_message: str) -> IntakeResult:
+    def run(self, user_message: str, conversation_history: list = None) -> IntakeResult:
         """
         Process a user message into structured intent.
         
         Args:
             user_message: Raw user input (Hindi, English, or Hinglish)
+            conversation_history: Optional list of prior {"role": ..., "content": ...} turns
             
         Returns:
             IntakeResult with language, intent, and extracted profile
         """
+        history_block = ""
+        if conversation_history:
+            recent = conversation_history[-6:]
+            formatted = "\n".join(
+                f"{m.get('role', 'user').capitalize()}: {str(m.get('content', ''))[:200]}"
+                for m in recent
+            )
+            history_block = f"Recent conversation context:\n{formatted}\n\n"
+
         messages = [
             SystemMessage(content=INTAKE_SYSTEM_PROMPT),
-            HumanMessage(content=f"User message:\n{user_message}"),
+            HumanMessage(content=f"{history_block}User message:\n{user_message}"),
         ]
         
         try:

@@ -207,6 +207,25 @@ class SetuVectorStore:
             metadata={"hnsw:space": "cosine"},
         )
 
+    def ensure_populated(self, data_dir: str = None) -> int:
+        """
+        Ensure the collection has documents; if empty (e.g. fresh cloud deploy),
+        automatically parse and ingest all scheme documents from data_dir.
+        Returns total chunk count in the collection.
+        """
+        count = self.collection.count()
+        if count > 0:
+            return count
+
+        if data_dir is None:
+            data_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+
+        if os.path.exists(data_dir):
+            chunks = process_directory(data_dir)
+            if chunks:
+                self.ingest_chunks(chunks)
+        return self.collection.count()
+
 
 def build_vector_store(
     data_dir: str = None,
