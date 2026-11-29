@@ -1191,17 +1191,18 @@ elif page == "⚖️ Compare Schemes":
         for col, s in zip(card_cols, schemes):
             color = CAT_COLORS.get(s["cat"], "#666")
             income_text = f"₹{s['income_limit']:,}/yr" if s.get("income_limit") else "No limit"
-            col.markdown(f"""<div class="scheme-card" style="border-top:4px solid {color};">
-                <div style="font-size:2rem;text-align:center;">{s['icon']}</div>
-                <div class="scheme-name" style="text-align:center;">{s['name']}</div>
-                <hr style="border-color:{color}40;"/>
-                <div style="font-size:0.85rem;"><b>💰 Benefits:</b><br/>{s['benefits']}</div>
-                <div style="font-size:0.85rem;margin-top:0.5rem;"><b>💵 Income Limit:</b> {income_text}</div>
-                <div style="font-size:0.85rem;margin-top:0.5rem;"><b>👥 For:</b> {s['group']}</div>
-                <div style="font-size:0.85rem;margin-top:0.5rem;"><b>📅 Deadline:</b> {s.get('deadline', 'N/A')}</div>
-                <div style="font-size:0.82rem;margin-top:0.5rem;"><b>📄 Documents:</b><br/>{s.get('documents', 'Check portal')}</div>
-                <div style="text-align:center;margin-top:0.8rem;"><a href="{s['url']}" target="_blank" style="color:#3B82F6;font-weight:600;">🔗 Apply Now</a></div>
-            </div>""", unsafe_allow_html=True)
+            col.markdown(textwrap.dedent(f"""\
+<div class="scheme-card" style="border-top:4px solid {color};">
+<div style="font-size:2rem;text-align:center;">{s['icon']}</div>
+<div class="scheme-name" style="text-align:center;">{s['name']}</div>
+<hr style="border-color:{color}40;"/>
+<div style="font-size:0.85rem;"><b>💰 Benefits:</b><br/>{s['benefits']}</div>
+<div style="font-size:0.85rem;margin-top:0.5rem;"><b>💵 Income Limit:</b> {income_text}</div>
+<div style="font-size:0.85rem;margin-top:0.5rem;"><b>👥 For:</b> {s['group']}</div>
+<div style="font-size:0.85rem;margin-top:0.5rem;"><b>📅 Deadline:</b> {s.get('deadline', 'N/A')}</div>
+<div style="font-size:0.82rem;margin-top:0.5rem;"><b>📄 Documents:</b><br/>{s.get('documents', 'Check portal')}</div>
+<div style="text-align:center;margin-top:0.8rem;"><a href="{s['url']}" target="_blank" style="color:#3B82F6;font-weight:600;">🔗 Apply Now</a></div>
+</div>"""), unsafe_allow_html=True)
     else:
         st.info("👆 Select at least 2 schemes above to compare them side-by-side.")
 
@@ -1373,14 +1374,16 @@ elif page == "📄 Document Checklist":
         for s in matched:
             color = CAT_COLORS.get(s["cat"], "#666")
             docs = s.get("documents", "Check official portal")
-            st.markdown(f"""<div class="scheme-card" style="border-left:4px solid {color};">
-                <div class="scheme-name">{s['icon']} {s['name']}</div>
-                <div style="font-size:0.85rem;margin:0.3rem 0;">💰 {s['benefits']}</div>
-                <div style="font-size:0.82rem;color:{TEXT_MUTED};">📅 Deadline: {s.get('deadline', 'Check portal')}</div>
-                <div style="font-size:0.82rem;margin-top:0.3rem;"><b>📄 Documents:</b> {docs}</div>
-                <div style="font-size:0.78rem;margin-top:0.3rem;"><a href="{s['url']}" target="_blank" style="color:#3B82F6;">🔗 {s['url']}</a></div>
-                {f'<div style="font-size:0.78rem;margin-top:0.2rem;">📞 Helpline: <b>{s.get("helpline")}</b></div>' if s.get('helpline') else ''}
-            </div>""", unsafe_allow_html=True)
+            helpline_line = f'<div style="font-size:0.78rem;margin-top:0.2rem;">📞 Helpline: <b>{s.get("helpline")}</b></div>' if s.get("helpline") else ""
+            st.markdown(textwrap.dedent(f"""\
+<div class="scheme-card" style="border-left:4px solid {color};">
+<div class="scheme-name">{s['icon']} {s['name']}</div>
+<div style="font-size:0.85rem;margin:0.3rem 0;">💰 {s['benefits']}</div>
+<div style="font-size:0.82rem;color:{TEXT_MUTED};">📅 Deadline: {s.get('deadline', 'Check portal')}</div>
+<div style="font-size:0.82rem;margin-top:0.3rem;"><b>📄 Documents:</b> {docs}</div>
+<div style="font-size:0.78rem;margin-top:0.3rem;"><a href="{s['url']}" target="_blank" style="color:#3B82F6;">🔗 {s['url']}</a></div>
+{helpline_line}
+</div>"""), unsafe_allow_html=True)
 
         # Document summary
         st.markdown("### 📝 All Documents You Need")
@@ -1478,14 +1481,13 @@ elif page == "📅 Deadlines":
 
             urgent_badge = '<span style="background:#EF4444;color:white;padding:2px 8px;border-radius:10px;font-size:0.7rem;font-weight:700;margin-left:0.5rem;">⚡ APPLY NOW</span>' if is_urgent else ""
 
-            st.markdown(f"""<div class="scheme-card" style="border-left:4px solid {border_color};">
-                <div class="scheme-name">{s['icon']} {s['name']} {urgent_badge}</div>
-                <div style="font-size:0.88rem;color:{TEXT_SECONDARY};margin:0.3rem 0;">
-                    📅 <b>Deadline:</b> {deadline} &nbsp;&nbsp;•&nbsp;&nbsp; 💰 {s['benefits']}
-                </div>
-                <div style="font-size:0.82rem;color:{TEXT_MUTED};">{s['level']} • {s['group']}</div>
-                <div style="font-size:0.78rem;margin-top:0.3rem;"><a href="{s['url']}" target="_blank" style="color:#3B82F6;">🔗 Apply on official portal</a></div>
-            </div>""", unsafe_allow_html=True)
+            st.markdown(textwrap.dedent(f"""\
+<div class="scheme-card" style="border-left:4px solid {border_color};">
+<div class="scheme-name">{s['icon']} {s['name']} {urgent_badge}</div>
+<div style="font-size:0.88rem;color:{TEXT_SECONDARY};margin:0.3rem 0;">📅 <b>Deadline:</b> {deadline} &nbsp;&nbsp;•&nbsp;&nbsp; 💰 {s['benefits']}</div>
+<div style="font-size:0.82rem;color:{TEXT_MUTED};">{s['level']} • {s['group']}</div>
+<div style="font-size:0.78rem;margin-top:0.3rem;"><a href="{s['url']}" target="_blank" style="color:#3B82F6;">🔗 Apply on official portal</a></div>
+</div>"""), unsafe_allow_html=True)
 
     # Monthly overview
     st.markdown('<div class="section-header">📊 Monthly Application Windows</div>', unsafe_allow_html=True)
@@ -1527,14 +1529,15 @@ elif page == "📞 Helplines & CSC":
 
     for hl in HELPLINES:
         url_html = f' • <a href="{hl["url"]}" target="_blank" style="color:#3B82F6;">Visit Portal</a>' if hl.get("url") else ""
-        st.markdown(f"""<div class="helpline-card">
-            <div style="font-size:2rem;">{hl['icon']}</div>
-            <div>
-                <div class="helpline-name">{hl['name']}</div>
-                <div class="helpline-number">📞 {hl['number']}</div>
-                <div class="helpline-desc">{hl['desc']}{url_html}</div>
-            </div>
-        </div>""", unsafe_allow_html=True)
+        st.markdown(textwrap.dedent(f"""\
+<div class="helpline-card">
+<div style="font-size:2rem;">{hl['icon']}</div>
+<div>
+<div class="helpline-name">{hl['name']}</div>
+<div class="helpline-number">📞 {hl['number']}</div>
+<div class="helpline-desc">{hl['desc']}{url_html}</div>
+</div>
+</div>"""), unsafe_allow_html=True)
 
     st.markdown("---")
     st.markdown("### 📱 Useful Apps")
