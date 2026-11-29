@@ -103,6 +103,32 @@ st.markdown(f"""
     background: {BG_MESH} !important;
     background-attachment: fixed !important;
     color: {TEXT_PRIMARY} !important;
+    position: relative;
+}}
+.stApp::before, .stApp::after {{
+    content: "";
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+    animation: floatOrb 18s ease-in-out infinite alternate;
+}}
+.stApp::before {{
+    width: 420px; height: 420px;
+    top: -120px; right: -80px;
+    background: {"rgba(255, 153, 51, 0.16)" if not dm else "rgba(255, 153, 51, 0.12)"};
+}}
+.stApp::after {{
+    width: 360px; height: 360px;
+    bottom: -100px; left: 12%;
+    background: {"rgba(16, 185, 129, 0.12)" if not dm else "rgba(59, 130, 246, 0.12)"};
+    animation-delay: -9s;
+}}
+@keyframes floatOrb {{
+    0% {{ transform: translate(0px, 0px) scale(1); }}
+    50% {{ transform: translate(-25px, 20px) scale(1.08); }}
+    100% {{ transform: translate(20px, -15px) scale(0.95); }}
 }}
 .stApp h1, .stApp h2, .stApp h3, .stApp p, .stApp li, .stApp label, [data-testid="stMetricValue"], [data-testid="stMetricLabel"] {{
     color: {TEXT_PRIMARY};
@@ -706,7 +732,7 @@ elif page == "💬 Chat":
     # Chat export buttons
     if st.session_state.messages:
         with st.expander("📥 **Export & Share Chat**", expanded=False):
-            export_cols = st.columns(4)
+            export_cols = st.columns(5)
             chat_text = generate_chat_text(st.session_state.messages, st.session_state.user_profile)
 
             # Download as text
@@ -750,6 +776,13 @@ elif page == "💬 Chat":
             wa_link = f"https://wa.me/?text={wa_text}"
             export_cols[3].markdown(f'<a href="{wa_link}" target="_blank" style="display:block;text-align:center;padding:0.6rem;background:linear-gradient(135deg,#25D366,#128C7E);color:white;border-radius:14px;text-decoration:none;font-weight:600;font-size:0.85rem;">📤 WhatsApp</a>', unsafe_allow_html=True)
 
+            # Email Plan
+            import urllib.parse
+            mail_subject = urllib.parse.quote("My SETU AI Government Scheme Action Plan")
+            mail_body = urllib.parse.quote(chat_text[:1500])
+            mail_link = f"mailto:?subject={mail_subject}&body={mail_body}"
+            export_cols[4].markdown(f'<a href="{mail_link}" style="display:block;text-align:center;padding:0.6rem;background:linear-gradient(135deg,#3B82F6,#1D4ED8);color:white;border-radius:14px;text-decoration:none;font-weight:600;font-size:0.85rem;">✉️ Email Plan</a>', unsafe_allow_html=True)
+
     # Example queries
     if not st.session_state.messages:
         st.markdown('<div class="section-header">💡 Try Asking</div>', unsafe_allow_html=True)
@@ -788,6 +821,30 @@ elif page == "💬 Chat":
                     st.session_state.feedback[str(idx)] = "down"
                     save_stats(st.session_state.users_helped, st.session_state.total_benefits, st.session_state.feedback)
                     st.rerun()
+
+                # Smart follow-up chips on the latest assistant message
+                if idx == len(st.session_state.messages) - 1:
+                    _, matched_latest = format_response_with_cards(msg["content"], SCHEME_DB, dm)
+                    top_scheme = matched_latest[0]["name"] if matched_latest else None
+                    followups = (
+                        [
+                            f"📄 What documents are needed for {top_scheme}?",
+                            f"📝 How do I apply step-by-step for {top_scheme}?",
+                            "🌐 Explain this in simple Hindi",
+                        ]
+                        if top_scheme
+                        else [
+                            "📄 What documents should I keep ready?",
+                            "🔍 Are there any state schemes for me?",
+                            "🌐 Explain in simple Hindi",
+                        ]
+                    )
+                    st.markdown(f'<div style="font-size:0.78rem;color:{TEXT_MUTED};margin:0.4rem 0 0.2rem;">💬 Suggested follow-ups:</div>', unsafe_allow_html=True)
+                    fu_cols = st.columns(3)
+                    for fu_i, fu_q in enumerate(followups):
+                        if fu_cols[fu_i].button(fu_q, key=f"fu_{idx}_{fu_i}", use_container_width=True):
+                            st.session_state.pending_query = fu_q
+                            st.rerun()
 
     # Chat input
     user_input = None
@@ -911,6 +968,17 @@ elif page == "💬 Chat":
                     benefit_amount = len(result.get("eligible_schemes", [])) * 15000  # estimate
                     st.session_state.total_benefits += benefit_amount
                     save_stats(st.session_state.users_helped, st.session_state.total_benefits, st.session_state.feedback)
+
+                    # Smooth streaming reveal before settling into rich cards on rerun
+                    stream_box = st.empty()
+                    words = response.split(" ")
+                    acc = []
+                    step_sz = max(4, len(words) // 18)
+                    for wi in range(0, len(words), step_sz):
+                        acc.extend(words[wi:wi + step_sz])
+                        stream_box.markdown(" ".join(acc) + " ▌")
+                        time.sleep(0.02)
+                    stream_box.empty()
 
                     # Format response with rich scheme cards
                     formatted_response, matched = format_response_with_cards(response, SCHEME_DB, dm)
@@ -1184,6 +1252,7 @@ elif page == "✅ Eligibility Check":
         # Display result
         st.markdown("---")
         if eligible:
+            st.balloons()
             st.success(f"### ✅ You appear ELIGIBLE for {scheme['name']}")
         else:
             st.error(f"### ❌ You may NOT be eligible for {scheme['name']}")
@@ -1421,7 +1490,7 @@ elif page == "📞 Helplines & CSC":
 # ===== PAGE: HOW IT WORKS =====
 elif page == "ℹ️ How It Works":
     st.markdown("## ℹ️ How SETU Works")
-    st.markdown(f"SETU uses **5 specialized AI agents** powered by **Llama 3.1 via Groq** to process your query across **{len(SCHEME_DB)} verified schemes**.")
+    st.markdown(f"SETU uses **5 specialized AI agents** powered by **{ACTIVE_MODEL} via Groq** to process your query across **{len(SCHEME_DB)} verified schemes**.")
 
     st.markdown("""<div style="display:flex; align-items:center; justify-content:center; gap:0.3rem; margin:1rem 0 2rem; flex-wrap:wrap;">
         <div style="display:flex; flex-direction:column; align-items:center; padding:0.8rem 0.6rem; border-radius:12px; min-width:110px; text-align:center; background:#EEF2FF;">
@@ -1442,7 +1511,7 @@ elif page == "ℹ️ How It Works":
 
     agents_info = [
         ("🌐 Language & Intake Agent", "Detects Hindi/English, extracts structured user profile (category, state, income, education) from natural language. Supports multi-turn conversation memory.", "#4338CA"),
-        ("🔍 Eligibility & Scheme Agent", f"Uses RAG (Retrieval Augmented Generation) to search document chunks in ChromaDB across {len(SCHEME_DB)} schemes. Constructs a prompt with retrieved context for Llama 3.1. Never answers from memory alone.", "#C2410C"),
+        ("🔍 Eligibility & Scheme Agent", f"Uses RAG (Retrieval Augmented Generation) to search document chunks in ChromaDB across {len(SCHEME_DB)} schemes. Constructs a prompt with retrieved context for {ACTIVE_MODEL}. Never answers from memory alone.", "#C2410C"),
         ("✅ Verification & Grounding Agent", "Independently verifies each claim using a deterministic formula: **confidence = 0.3 × citation + 0.3 × similarity + 0.4 × coverage**. Not an LLM self-assessment.", "#166534"),
         ("💼 Opportunity Agent", "Searches PMKVY skill training and NCS job portal data for relevant livelihood opportunities beyond just welfare schemes.", "#BE185D"),
         ("📝 Planner & Action Agent", "Creates actionable step-by-step plans with document checklists, portal links, helpline numbers, and draft messages the user can send to their local office.", "#92400E"),
@@ -1458,7 +1527,7 @@ elif page == "ℹ️ How It Works":
     st.markdown("### 🏗️ Technology Stack")
     tc1, tc2, tc3, tc4 = st.columns(4)
     for col, icon, name, desc in [
-        (tc1, "🤖", "Llama 3.1 (Groq)", "8B parameter LLM"),
+        (tc1, "🤖", ACTIVE_MODEL, "Groq Cloud LLM"),
         (tc2, "🔗", "LangGraph", "Agent orchestration"),
         (tc3, "📊", "ChromaDB", "Vector database"),
         (tc4, "🖥️", "Streamlit", "Chat interface"),
@@ -1478,6 +1547,23 @@ elif page == "ℹ️ How It Works":
         ("SDG 10", "Reduced Inequalities", "Targets SC, ST, OBC, minorities, widows, women, artisans"),
     ]:
         st.markdown(f"**{sdg} — {goal}**: {how}")
+
+    st.markdown("---")
+    st.markdown("### 🎬 Interactive Demo Walkthrough")
+    demo_tabs = st.tabs(["1️⃣ User Query", "2️⃣ 5-Agent Trace", "3️⃣ Verified Output"])
+    with demo_tabs[0]:
+        st.info("**Sample Input:** *\"I am an SC student from Rajasthan, family income ₹2 lakh. What scholarships can I get?\"*")
+        st.caption("Extracted Profile: Category=`SC`, State=`Rajasthan`, Income=`₹2,00,000`, Occupation=`Student`")
+    with demo_tabs[1]:
+        st.markdown(
+            "- **🌐 Language:** Detected English, extracted structured profile\n"
+            "- **🔍 Eligibility:** Retrieved 5 chunks from ChromaDB (`Post-Matric Scholarship SC`, `Ambedkar DBT Voucher`)\n"
+            "- **✅ Verification:** Confidence **86% (VERIFIED)** — citations + similarity + claim coverage\n"
+            "- **💼 Opportunity:** Matched PMKVY & NCS student internship portals\n"
+            "- **📝 Planner:** Built document checklist + `scholarships.gov.in` apply steps"
+        )
+    with demo_tabs[2]:
+        st.success("**Top Match:** Post-Matric Scholarship for SC Students (Full tuition + maintenance allowance) — Helpline `0120-6619540`")
 
     st.markdown("---")
     st.markdown("### 📊 Database Stats")

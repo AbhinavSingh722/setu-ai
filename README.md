@@ -5,8 +5,9 @@
 > *SETU (सेतु = bridge) is a multi-agent AI system that helps low-literacy, rural, and first-generation Indian citizens discover and actually claim the government scholarships, welfare schemes, and livelihood opportunities they're eligible for — in their own language, with every claim traceable to a real source document.*
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://python.org)
-[![IBM Granite](https://img.shields.io/badge/LLM-IBM%20Granite%203.3-purple.svg)](https://www.ibm.com/granite)
+[![Groq Cloud](https://img.shields.io/badge/LLM-Groq%20Cloud-purple.svg)](https://console.groq.com/)
 [![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-orange.svg)](https://langchain-ai.github.io/langgraph/)
+[![Streamlit](https://img.shields.io/badge/UI-Streamlit%209--Page-FF6B00.svg)](https://streamlit.io)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ---
@@ -70,8 +71,8 @@
 │                     └──────────────┘                          │
 │                                                               │
 ├──────────────────────────────────────────────────────────────┤
-│  IBM Granite 3.3 8B (via Ollama)  │  ChromaDB Vector Store   │
-│  Local inference, zero API cost   │  98 chunks, 18 schemes   │
+│  Groq Cloud LLM API               │  ChromaDB Vector Store   │
+│  Fast inference (openai/gpt-oss-20b) │  173 chunks, 33 schemes │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -99,26 +100,26 @@ confidence = 0.3 × citation_present + 0.3 × retrieval_similarity + 0.4 × clai
 
 ---
 
-## 🛠️ IBM Technology Used
+## 🛠️ Tech Stack & Highlights
 
 | Technology | Usage |
 |-----------|-------|
-| **IBM Granite 3.3 8B** | Core LLM for all agents (intent extraction, RAG synthesis, plan generation) |
-| **IBM watsonx Granite family** | Model architecture — open, enterprise-grade, multilingual |
-| Served via **Ollama** | Local inference, zero API cost, runs on consumer hardware |
+| **Groq Cloud (`openai/gpt-oss-20b`)** | Ultra-fast LLM inference for all 5 agents |
+| **LangGraph** | Conditional multi-agent orchestration with conversation memory |
+| **ChromaDB** | Auto-populating vector database (173 chunks across 33 schemes) |
+| **Streamlit (9-Page Glassmorphic UI)** | Dark/Light mode, animated mesh gradients, follow-up chips, PDF/TXT/WhatsApp/Email exports |
 
 ---
 
 ## 📊 Data Sources
 
-**18 verified scheme documents** from official Indian government portals:
+**33 verified scheme documents** across Central Government & 5 States (Rajasthan, UP, MP, Bihar, Maharashtra) from official Indian government portals:
 
-| Category | Count | Sources |
-|----------|-------|---------|
-| National Scholarships (SC/ST/OBC/Minority) | 6 | scholarships.gov.in, myscheme.gov.in |
-| National Welfare (PM Kisan, MGNREGA, Widow Pension) | 4 | pmkisan.gov.in, nrega.nic.in, nsap.nic.in |
-| Rajasthan State Schemes | 6 | sje.rajasthan.gov.in, hte.rajasthan.gov.in |
-| Opportunity Sources (PMKVY, NCS) | 2 | skillindiadigital.gov.in, ncs.gov.in |
+| Category | Sources |
+|----------|---------|
+| National & State Scholarships (SC/ST/OBC/Minority) | scholarships.gov.in, myscheme.gov.in |
+| Welfare, Housing, Health & Farmer Schemes | pmkisan.gov.in, pmayg.nic.in, pmjay.gov.in, nsap.nic.in |
+| Artisan, Business Loans & Livelihood | pmvishwakarma.gov.in, mudra.org.in, skillindiadigital.gov.in, ncs.gov.in |
 
 Every document carries: **source URL**, **retrieval date**, **official portal link**.
 
@@ -129,15 +130,14 @@ Every document carries: **source URL**, **retrieval date**, **official portal li
 ### Prerequisites
 
 - **Python 3.11+**
-- **Ollama** ([install from ollama.com](https://ollama.com))
-- ~5 GB disk space for the Granite model
+- **Groq API Key** ([get one free at console.groq.com](https://console.groq.com/))
 
 ### Setup
 
 ```bash
 # 1. Clone the repository
-git clone <repo-url>
-cd "SETU AI"
+git clone https://github.com/AbhinavSingh722/setu-ai.git
+cd setu-ai
 
 # 2. Create virtual environment
 python -m venv venv
@@ -150,15 +150,19 @@ venv\Scripts\activate
 # 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. Pull IBM Granite model
-ollama pull granite3.3:8b
+# 4. Configure environment variables
+cp .env.example .env
+# Edit .env and set GROQ_API_KEY=your_key_here
 
-# 5. Build the vector store (one-time)
-python -m ingestion.chroma_store
-
-# 6. Launch the app
-streamlit run ui/app.py
+# 5. Launch the app (ChromaDB auto-indexes on first startup)
+python -m streamlit run ui/app.py
 ```
+
+### Deploying to Streamlit Community Cloud
+1. Push this repo to GitHub
+2. Create a new app on [share.streamlit.io](https://share.streamlit.io/) pointing to `ui/app.py`
+3. Add `GROQ_API_KEY = "your_key_here"` under **App Settings → Secrets**
+4. `packages.txt` automatically installs Devanagari fonts for Hindi PDF export, and `init_vector_store()` auto-populates ChromaDB on first boot!
 
 Then open **http://localhost:8501** in your browser.
 
@@ -193,7 +197,13 @@ SETU AI/
 │   ├── docling_pipeline.py  # Document parser & chunker
 │   └── chroma_store.py      # ChromaDB vector store
 ├── ui/
-│   └── app.py               # Streamlit chat interface
+│   ├── app.py               # 9-page Streamlit interface
+│   ├── data_catalog.py      # 33 schemes, helplines & stories catalog
+│   ├── export_utils.py      # Unicode/Hindi PDF & TXT export utilities
+│   └── stats_store.py       # Persistent stats & feedback store
+├── .streamlit/
+│   └── config.toml          # Native saffron theme & server config
+├── packages.txt             # Linux Devanagari fonts for cloud PDF export
 ├── tests/
 │   └── test_self.py         # Self-test suite (6 diverse queries)
 ├── chroma_data/             # ChromaDB persistent storage
