@@ -190,41 +190,55 @@ header[data-testid="stHeader"] {{background: transparent;}}
     box-shadow: 0 0 8px #10B981; animation: pulse 1.8s infinite;
 }}
 
-/* Sidebar Pill Navigation (replaces plain radio circles) */
+/* Sidebar Pill Navigation (replaces plain radio circles cleanly in Streamlit 1.66+) */
+[data-testid="stSidebar"] [data-testid="stRadioGroup"],
 [data-testid="stSidebar"] .stRadio [role="radiogroup"] {{
-    gap: 0.28rem !important;
+    gap: 0.3rem !important;
+    width: 100% !important;
 }}
+[data-testid="stSidebar"] .stRadio .react-aria-Radio {{
+    width: 100% !important;
+}}
+[data-testid="stSidebar"] [data-testid="stRadioOption"],
 [data-testid="stSidebar"] .stRadio [role="radiogroup"] label {{
     width: 100% !important;
-    padding: 0.52rem 0.8rem !important;
+    padding: 0.54rem 0.85rem !important;
     margin: 0 !important;
     border-radius: 12px !important;
-    border: 1px solid rgba(255, 255, 255, 0.04) !important;
-    background: rgba(255, 255, 255, 0.025) !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    background: rgba(255, 255, 255, 0.03) !important;
     cursor: pointer !important;
     transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }}
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div {{
+    gap: 0 !important;
+}}
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child,
 [data-testid="stSidebar"] .stRadio [role="radiogroup"] label > div:first-child {{
     width: 0 !important;
     min-width: 0 !important;
     height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
+    border: none !important;
     overflow: hidden !important;
     opacity: 0 !important;
     pointer-events: none !important;
 }}
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover,
 [data-testid="stSidebar"] .stRadio [role="radiogroup"] label:hover {{
-    background: rgba(255, 153, 51, 0.14) !important;
-    border-color: rgba(255, 153, 51, 0.32) !important;
+    background: rgba(255, 153, 51, 0.16) !important;
+    border-color: rgba(255, 153, 51, 0.36) !important;
     transform: translateX(4px);
 }}
+[data-testid="stSidebar"] .stRadio .react-aria-Radio[data-selected] [data-testid="stRadioOption"],
 [data-testid="stSidebar"] .stRadio [role="radiogroup"] label:has(input:checked) {{
-    background: linear-gradient(90deg, rgba(255, 153, 51, 0.30) 0%, rgba(245, 158, 11, 0.10) 100%) !important;
-    border: 1px solid rgba(255, 153, 51, 0.6) !important;
+    background: linear-gradient(90deg, rgba(255, 153, 51, 0.32) 0%, rgba(245, 158, 11, 0.12) 100%) !important;
+    border: 1px solid rgba(255, 153, 51, 0.65) !important;
     border-left: 4px solid #FF9933 !important;
-    box-shadow: 0 4px 14px rgba(255, 153, 51, 0.18) !important;
+    box-shadow: 0 4px 14px rgba(255, 153, 51, 0.20) !important;
 }}
+[data-testid="stSidebar"] .stRadio .react-aria-Radio[data-selected] p,
 [data-testid="stSidebar"] .stRadio [role="radiogroup"] label:has(input:checked) p {{
     color: #FFFFFF !important;
     font-weight: 700 !important;
@@ -481,44 +495,74 @@ details[open] summary {{ margin-bottom: 0.3rem; }}
 [data-baseweb="select"] > div,
 [data-baseweb="input"] > div,
 [data-baseweb="base-input"],
+[data-testid="stTextInputRootElement"],
+[data-testid="stMultiSelect"] .react-aria-Group,
+[data-testid="stMultiSelect"] [role="group"]:not([aria-label="Selected values"]),
+[data-testid="stSelectbox"] .react-aria-Group,
+[data-testid="stSelectbox"] [role="group"],
 [data-testid="stNumberInput"] > div > div,
 [data-testid="stTextInput"] > div > div,
 [data-testid="stTextArea"] textarea {{
-    background-color: {INPUT_BG} !important;
+    background-color: {"#FFFDF9" if not dm else "#182035"} !important;
     color: {TEXT_PRIMARY} !important;
-    border: 1.5px solid {"rgba(255, 138, 0, 0.45)" if not dm else "rgba(255, 153, 51, 0.38)"} !important;
+    border: 1.5px solid {"rgba(255, 138, 0, 0.50)" if not dm else "rgba(255, 153, 51, 0.42)"} !important;
     border-radius: 12px !important;
-    box-shadow: {"0 3px 12px rgba(255, 138, 0, 0.08)" if not dm else "0 3px 12px rgba(0, 0, 0, 0.28)"} !important;
+    box-shadow: {"0 3px 12px rgba(255, 138, 0, 0.09)" if not dm else "0 3px 12px rgba(0, 0, 0, 0.28)"} !important;
     transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
 }}
 [data-baseweb="select"] > div:hover,
 [data-baseweb="input"] > div:hover,
 [data-baseweb="base-input"]:hover,
+[data-testid="stTextInputRootElement"]:hover,
+[data-testid="stMultiSelect"] .react-aria-Group:hover,
+[data-testid="stSelectbox"] .react-aria-Group:hover,
 [data-testid="stNumberInput"] > div > div:hover,
 [data-testid="stTextInput"] > div > div:hover,
 [data-testid="stTextArea"] textarea:hover {{
     border-color: #FF8800 !important;
-    box-shadow: 0 4px 16px rgba(255, 138, 0, 0.18) !important;
+    box-shadow: 0 4px 16px rgba(255, 138, 0, 0.20) !important;
 }}
 [data-baseweb="select"] > div:focus-within,
 [data-baseweb="input"] > div:focus-within,
 [data-baseweb="base-input"]:focus-within,
+[data-testid="stTextInputRootElement"]:focus-within,
+[data-testid="stMultiSelect"] .react-aria-Group[data-focus-within],
+[data-testid="stMultiSelect"] .react-aria-Group:focus-within,
+[data-testid="stSelectbox"] .react-aria-Group[data-focus-within],
+[data-testid="stSelectbox"] .react-aria-Group:focus-within,
 [data-testid="stNumberInput"] > div > div:focus-within,
 [data-testid="stTextInput"] > div > div:focus-within,
 [data-testid="stTextArea"] textarea:focus {{
     border-color: #FF6B00 !important;
-    box-shadow: 0 0 0 3px rgba(255, 107, 0, 0.20) !important;
+    box-shadow: 0 0 0 3px rgba(255, 107, 0, 0.22) !important;
 }}
 [data-baseweb="select"] span,
 [data-baseweb="select"] input,
 [data-baseweb="input"] input,
+[data-testid="stMultiSelect"] input,
+[data-testid="stSelectbox"] input,
 [data-testid="stTextInput"] input,
 [data-testid="stNumberInput"] input {{
     color: {TEXT_PRIMARY} !important;
     -webkit-text-fill-color: {TEXT_PRIMARY} !important;
 }}
-[data-baseweb="select"] svg {{
+[data-baseweb="select"] svg,
+[data-testid="stMultiSelect"] svg,
+[data-testid="stSelectbox"] svg {{
     fill: {"#FF6B00" if not dm else "#FFB366"} !important;
+    color: {"#FF6B00" if not dm else "#FFB366"} !important;
+}}
+[data-testid="stMultiSelect"] [data-tag] {{
+    background: linear-gradient(135deg, #FF9933, #EA580C) !important;
+    color: #FFFFFF !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+}}
+[data-testid="stMultiSelect"] [data-tag] *,
+[data-testid="stMultiSelect"] [data-tag] svg {{
+    color: #FFFFFF !important;
+    fill: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
 }}
 [data-testid="stChatInput"] > div {{
     background-color: {INPUT_BG} !important;
